@@ -13,6 +13,8 @@ describe('isDescribable', () => {
       'Rottweiler dogs run along a grassy woodland trail in soft natural light.',
       'A young boy sits before a birthday cake surrounded by glowing candles.',
       'Friends chat outside a small café.',
+      'Street violinist performs for visitors near a museum.',
+      'Doctor examines a young patient in a bright clinic.',
     ]) {
       assert.ok(accepts(description), description);
     }
