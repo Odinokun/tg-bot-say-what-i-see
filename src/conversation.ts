@@ -1,5 +1,5 @@
 import { describeUsage, inviteVip, reportNewUser } from './admin.ts';
-import { showOwnerCommands } from './commands.ts';
+import { buttonMenu, commandBehind, showOwnerCommands } from './commands.ts';
 import { acceptInvite } from './invites.ts';
 import { isTimeZone, localDateAt, minuteOfDayAt, practiceDayAt } from './local-time.ts';
 import {
@@ -62,7 +62,8 @@ const ASK_DELETE = `This deletes everything I have saved about you: your setting
 The messages in this chat stay. You can clear them in Telegram.`;
 const LOSES_VIP_PLACE = 'You will also lose your VIP place. To get it back, you will need a new invite.';
 const LOSES_OWNERSHIP = 'You will also stop being the owner of the bot.';
-const DELETED = 'Everything is deleted. If you want to come back, press /start.';
+const DELETED = 'Everything is deleted.';
+const COME_BACK = 'If you want to come back, press /start.';
 const KEPT = 'OK, nothing is deleted.';
 
 const SWAP_FAILED = 'I could not get another picture. Please try again.';
@@ -88,7 +89,7 @@ export async function handleUpdate(services: Services, update: Update, now: Date
 async function handleMessage(services: Services, message: Message, now: Date): Promise<void> {
   const userId = message.chat.id;
   const text = message.text?.trim() ?? '';
-  const [, command, argument] = /^\/(\w+)(?:\s+(\S+))?/.exec(text) ?? [];
+  const [, command = commandBehind(text), argument] = /^\/(\w+)(?:\s+(\S+))?/.exec(text) ?? [];
 
   const isKnown = await touchUser(services.db, userId, now);
   const user = isKnown ? await loadUser(services.db, userId) : null;
@@ -125,7 +126,12 @@ async function handleMessage(services: Services, message: Message, now: Date): P
     }
     if (/^\d/.test(text)) return changeSendTimes(services, userId, user, text, now);
   }
-  return say(services, userId, 'I know these commands: /stats, /times, /timezone and /delete.');
+  return say(
+    services,
+    userId,
+    'I know these commands: /stats, /times, /timezone and /delete.',
+    menuFor(user),
+  );
 }
 
 async function acceptRecording(
@@ -215,7 +221,12 @@ async function start(
 
   // Saving again resumes the schedule of someone who had blocked the bot.
   const schedule = await saveAndDescribe(services, userId, user, now);
-  return say(services, userId, user.isOwner ? `${schedule}\n${OWNER_HINT}` : schedule);
+  return say(
+    services,
+    userId,
+    user.isOwner ? `${schedule}\n${OWNER_HINT}` : schedule,
+    menuFor(user),
+  );
 }
 
 async function joinAsVip(
@@ -275,7 +286,9 @@ async function handleButton(services: Services, query: CallbackQuery, now: Date)
 
   if (query.data === DELETE_BUTTON) {
     await deleteUser(services.db, userId);
-    return replaceQuestion(services, query, DELETED);
+    await replaceQuestion(services, query, DELETED);
+    // Only a new message can take the menu away, an edited one cannot.
+    return say(services, userId, COME_BACK, { remove_keyboard: true });
   }
   if (query.data === KEEP_BUTTON) return replaceQuestion(services, query, KEPT);
 
@@ -283,12 +296,9 @@ async function handleButton(services: Services, query: CallbackQuery, now: Date)
     const timeZone = query.data.slice(TIME_ZONE_BUTTON.length);
     if (!isTimeZone(timeZone)) return;
 
-    const user = await loadUser(services.db, userId);
-    return say(
-      services,
-      userId,
-      await saveAndDescribe(services, userId, { ...user, timeZone }, now),
-    );
+    const user = { ...(await loadUser(services.db, userId)), timeZone };
+    const schedule = await saveAndDescribe(services, userId, user, now);
+    return say(services, userId, schedule, menuFor(user));
   }
 }
 
@@ -350,24 +360,25 @@ async function handleSwap(
 async function changeSendTimes(
   services: Services,
   userId: number,
-  settings: Settings,
+  user: User,
   text: string,
   now: Date,
 ): Promise<void> {
   const sendTimes = parseTimes(text);
   if (!sendTimes) {
-    const example = EXAMPLE_TIMES[settings.clock];
+    const example = EXAMPLE_TIMES[user.clock];
     return say(services, userId, `I did not get that. Write the times like this: ${example}`);
   }
-  if (lacksHalfOfDay(text, settings.clock)) {
+  if (lacksHalfOfDay(text, user.clock)) {
     return say(services, userId, 'Morning or evening? Write the times again with AM or PM.');
   }
   if (sendTimes.length > MAX_SEND_TIMES) {
     return say(services, userId, `That is too many. The most is ${MAX_SEND_TIMES} a day.`);
   }
 
-  const changed = { ...settings, sendTimes, clock: clockOf(text) };
-  return say(services, userId, await saveAndDescribe(services, userId, changed, now));
+  const changed = { ...user, sendTimes, clock: clockOf(text) };
+  const schedule = await saveAndDescribe(services, userId, changed, now);
+  return say(services, userId, schedule, menuFor(changed));
 }
 
 async function saveAndDescribe(
@@ -416,6 +427,16 @@ function formatDuration(seconds: number): string {
   return `${countOf(minutes, 'minute')} ${countOf(rest, 'second')}`;
 }
 
-async function say({ telegram }: Services, userId: number, text: string): Promise<void> {
-  await telegram('sendMessage', { chat_id: userId, text });
+/** Before there is a schedule, the user has to type, and the menu would be in the way. */
+function menuFor({ isOwner, timeZone, sendTimes }: User): object | undefined {
+  return timeZone === null || sendTimes.length === 0 ? undefined : buttonMenu(isOwner);
+}
+
+async function say(
+  { telegram }: Services,
+  userId: number,
+  text: string,
+  keyboard?: object,
+): Promise<void> {
+  await telegram('sendMessage', { chat_id: userId, text, reply_markup: keyboard });
 }
