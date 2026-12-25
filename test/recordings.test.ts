@@ -57,8 +57,7 @@ describe('recordings', () => {
   beforeEach(() => {
     sqlite = openDatabase();
     sqlite.exec(`
-      INSERT INTO users (id, time_zone, last_active_at, created_at)
-        VALUES (${USER}, 'Europe/Kyiv', 0, 0);
+      INSERT INTO users (id, time_zone, last_active_at) VALUES (${USER}, 'Europe/Kyiv', 0);
       INSERT INTO send_times (user_id, minute_of_day) VALUES (${USER}, 1080);
     `);
     const fake = fakeTelegram();

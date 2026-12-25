@@ -23,13 +23,13 @@ export async function acceptInvite(
   const [added] = await db.batch([
     db
       .prepare(
-        `INSERT INTO users (id, is_vip, last_active_at, created_at)
-         SELECT ?, 1, ?, ?
+        `INSERT INTO users (id, is_vip, last_active_at)
+         SELECT ?, 1, ?
          WHERE EXISTS (SELECT 1 FROM invites WHERE code = ?)
            AND (SELECT count(*) FROM users WHERE is_vip = 1) < ?
          ON CONFLICT (id) DO UPDATE SET is_vip = 1`,
       )
-      .bind(userId, toUnix(now), toUnix(now), code, MAX_VIPS),
+      .bind(userId, toUnix(now), code, MAX_VIPS),
     db
       .prepare(
         `DELETE FROM invites

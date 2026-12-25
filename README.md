@@ -32,7 +32,7 @@ A regular place is freed after 30 days without a message or a pressed button, an
 ## What the bot stores
 
 - Your Telegram ID, time zone and clock format, and the times you chose.
-- When you joined, when you last used the bot and whether you have a VIP place.
+- When you last used the bot and whether you have a VIP place.
 - Which images you have received, when, and how many times you swapped them.
 - For each recording that counts: its length, its day and the ID of the file in Telegram. The bot does not download or listen to the recordings, they stay in Telegram.
 

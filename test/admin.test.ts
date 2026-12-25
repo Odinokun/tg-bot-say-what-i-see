@@ -41,9 +41,7 @@ describe('the owner and VIP users', () => {
   };
 
   const addUsers = (count: number, isVip: 0 | 1) => {
-    const add = sqlite.prepare(
-      'INSERT INTO users (id, is_vip, last_active_at, created_at) VALUES (?, ?, 0, 0)',
-    );
+    const add = sqlite.prepare('INSERT INTO users (id, is_vip, last_active_at) VALUES (?, ?, 0)');
     for (let id = 100; id < 100 + count; id += 1) add.run(id, isVip);
   };
 
@@ -53,7 +51,7 @@ describe('the owner and VIP users', () => {
   beforeEach(() => {
     sqlite = openDatabase();
     sqlite
-      .prepare('INSERT INTO users (id, is_owner, last_active_at, created_at) VALUES (?, 1, 0, 0)')
+      .prepare('INSERT INTO users (id, is_owner, last_active_at) VALUES (?, 1, 0)')
       .run(OWNER);
     const fake = fakeTelegram(({ method }) => (method === 'getMe' ? { username: 'TestBot' } : true));
     calls = fake.calls;
@@ -185,12 +183,12 @@ describe('the owner and VIP users', () => {
         (3, 100, 7, 'photo', 2, ${NOW_UNIX - DAY}),
         (4, 101, 7, 'photo', 1, ${NOW_UNIX - DAY});
       INSERT INTO recordings
-        (prompt_id, user_id, message_id, kind, file_id, duration_seconds, practice_day, created_at)
+        (prompt_id, user_id, message_id, kind, file_id, duration_seconds, practice_day)
         VALUES
-        (1, ${OWNER}, 11, 'voice', 'file', 40, '2026-12-24', 0),
-        (2, 100, 12, 'voice', 'file', 40, '2026-12-15', 0),
-        (3, 100, 13, 'voice', 'file', 40, '2026-12-24', 0),
-        (3, 100, 14, 'voice', 'file', 40, '2026-12-24', 0);
+        (1, ${OWNER}, 11, 'voice', 'file', 40, '2026-12-24'),
+        (2, 100, 12, 'voice', 'file', 40, '2026-12-15'),
+        (3, 100, 13, 'voice', 'file', 40, '2026-12-24'),
+        (3, 100, 14, 'voice', 'file', 40, '2026-12-24');
     `);
 
     assert.equal(

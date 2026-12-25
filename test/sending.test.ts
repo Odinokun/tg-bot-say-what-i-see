@@ -30,8 +30,8 @@ describe('sendDueImages', () => {
   beforeEach(() => {
     sqlite = openDatabase();
     sqlite.exec(`
-      INSERT INTO users (id, time_zone, next_send_at, last_active_at, created_at)
-        VALUES (${USER}, 'UTC', ${DUE}, 0, 0);
+      INSERT INTO users (id, time_zone, next_send_at, last_active_at)
+        VALUES (${USER}, 'UTC', ${DUE}, 0);
       INSERT INTO send_times (user_id, minute_of_day) VALUES (${USER}, 510);
       INSERT INTO images (pixabay_id, type, page_url, author, shuffle)
         VALUES (7, 'photo', 'https://pixabay.com/7/', 'A & B', 0.5);

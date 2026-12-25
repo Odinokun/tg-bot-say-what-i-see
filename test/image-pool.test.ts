@@ -27,7 +27,7 @@ describe('image pool', () => {
   beforeEach(() => {
     sqlite = openDatabase();
     db = asD1(sqlite);
-    sqlite.exec(`INSERT INTO users (id, last_active_at, created_at) VALUES (${USER}, 0, 0)`);
+    sqlite.exec(`INSERT INTO users (id, last_active_at) VALUES (${USER}, 0)`);
   });
   afterEach(() => mock.restoreAll());
 

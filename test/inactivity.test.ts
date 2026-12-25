@@ -38,7 +38,7 @@ describe('checkInactiveUsers', () => {
   beforeEach(() => {
     sqlite = openDatabase();
     sqlite
-      .prepare('INSERT INTO users (id, last_active_at, created_at) VALUES (?, ?, 0)')
+      .prepare('INSERT INTO users (id, last_active_at) VALUES (?, ?)')
       .run(USER, LAST_ACTION / 1000);
     connect(() => true);
     mock.method(console, 'error', () => {});
@@ -85,7 +85,7 @@ describe('checkInactiveUsers', () => {
   it('never touches the owner and VIP users', async () => {
     sqlite.exec(`
       UPDATE users SET is_owner = 1;
-      INSERT INTO users (id, is_vip, last_active_at, created_at) VALUES (2, 1, 0, 0);
+      INSERT INTO users (id, is_vip, last_active_at) VALUES (2, 1, 0);
     `);
 
     assert.equal(await checkAt(daysLater(365)), '');
