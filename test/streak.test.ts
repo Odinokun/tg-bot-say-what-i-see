@@ -58,6 +58,16 @@ describe('summarizeStreak', () => {
     assert.equal(summarizeStreak(days(1, 14), day(14)).freezesLeft, 2);
   });
 
+  it('keeps no more than five freezes in reserve', () => {
+    assert.equal(summarizeStreak(days(1, 35), day(35)).freezesLeft, 5);
+    assert.equal(summarizeStreak(days(1, 70), day(70)).freezesLeft, 5);
+  });
+
+  it('survives five missed days in a row with a full reserve, but not six', () => {
+    assert.equal(summarizeStreak(days(1, 70), day(76)).current, 70);
+    assert.equal(summarizeStreak(days(1, 70), day(77)).current, 0);
+  });
+
   it('spends a freeze on a missed day and does not count that day', () => {
     const summary = summarizeStreak([...days(1, 7), day(9)], day(9));
 
