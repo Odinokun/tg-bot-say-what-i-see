@@ -11,7 +11,7 @@ Bot: [@SayWhatISeeBot](https://t.me/SayWhatISeeBot) (in development)
 1. Tell the bot what time it is where you are, so it knows your time zone, and choose the times of day when you want an image. Both `19:45` and `7:45 PM` work.
 2. When an image arrives, record a video message or a voice message describing it. The first recording has to be at least 30 seconds long.
 3. If you have nothing to say about an image, press "Another image" under it before you answer. Each image can be swapped up to 3 times.
-4. Record more about the same image if you like: everything before the next image is one answer.
+4. Record more about the same image if you like: everything before the next image is one answer. Telegram stops a video message after a minute, so a longer answer takes several.
 5. Answer at least one image a day to keep your streak. `/stats` shows the streak and the totals.
 
 The bot does not correct your speech. It gives you something to talk about and keeps count of your days, answers and minutes.

@@ -6,6 +6,9 @@ import type { Message } from './telegram.ts';
 /** How long the first recording about a picture has to be to count as an answer. */
 export const MIN_ANSWER_SECONDS = 30;
 
+/** Telegram stops a video message after a minute. The length may be rounded down. */
+const CUT_OFF_SECONDS = 59;
+
 export interface Recording {
   messageId: number;
   kind: 'video_note' | 'voice';
@@ -36,6 +39,11 @@ export function recordingIn(message: Message): Recording | null {
   const file = message.video_note ?? message.voice;
   if (!file) return null;
   return { messageId: message.message_id, kind, fileId: file.file_id, seconds: file.duration };
+}
+
+/** Whether Telegram may have stopped the recording before the user finished. */
+export function isCutOff({ kind, seconds }: Recording): boolean {
+  return kind === 'video_note' && seconds >= CUT_OFF_SECONDS;
 }
 
 /** The picture sent last. It is the one that new recordings are about. */

@@ -5,6 +5,7 @@ import { isTimeZone, localDateAt, minuteOfDayAt, practiceDayAt } from './local-t
 import {
   MIN_ANSWER_SECONDS,
   type Recording,
+  isCutOff,
   loadProgress,
   recordingIn,
   saveRecording,
@@ -51,6 +52,7 @@ const VIP_PLACE = 'You have a VIP place. It stays yours even if you take a long 
 const BAD_INVITE =
   'This invite does not work. Each link works only once, so ask for a new one. Or press /start to join without it.';
 const OWNER_HINT = 'For the owner: /admin and /invite';
+const CUT_OFF_HINT = 'Not finished? Record another one, it will be added.';
 
 const SWAP_FAILED = 'I could not get another picture. Please try again.';
 /** What pops up after a press. A new picture speaks for itself. */
@@ -125,6 +127,7 @@ async function acceptRecording(
   if (user.timeZone === null) return say(services, userId, ASK_CURRENT_TIME);
 
   const outcome = await saveRecording(services.db, userId, user.timeZone, recording, now);
+  const hint = isCutOff(recording) ? `\n\n${CUT_OFF_HINT}` : '';
   switch (outcome.status) {
     case 'repeated':
       return;
@@ -143,7 +146,7 @@ async function acceptRecording(
       return say(
         services,
         userId,
-        `Added. You have talked about this picture for ${formatDuration(outcome.seconds)}.`,
+        `Added. You have talked about this picture for ${formatDuration(outcome.seconds)}.${hint}`,
       );
     case 'answered': {
       const today = practiceDayAt(now, user.timeZone);
@@ -151,7 +154,7 @@ async function acceptRecording(
       await say(
         services,
         userId,
-        `Your answer counts: ${formatDuration(outcome.seconds)}.\nYour streak: ${countOf(current, 'day')}.`,
+        `Your answer counts: ${formatDuration(outcome.seconds)}.\nYour streak: ${countOf(current, 'day')}.${hint}`,
       );
       return removeSwapButton(services, userId, outcome.picture);
     }
