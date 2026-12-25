@@ -32,8 +32,10 @@ export function asD1(sqlite: DatabaseSync): Database {
     batch: async (statements) => {
       sqlite.exec('BEGIN');
       try {
-        for (const statement of statements) await statement.run();
+        const outcomes = [];
+        for (const statement of statements) outcomes.push(await statement.run());
         sqlite.exec('COMMIT');
+        return outcomes;
       } catch (error) {
         sqlite.exec('ROLLBACK');
         throw error;

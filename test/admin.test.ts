@@ -1,0 +1,179 @@
+import assert from 'node:assert/strict';
+import type { DatabaseSync } from 'node:sqlite';
+import { beforeEach, describe, it } from 'node:test';
+
+import { handleUpdate } from '../src/conversation.ts';
+import type { Services } from '../src/sending.ts';
+import { MAX_REGULAR, MAX_VIPS } from '../src/users.ts';
+import { type TelegramCall, asD1, fakeTelegram, openDatabase } from './helpers.ts';
+
+const OWNER = 1;
+const FRIEND = 2;
+const STRANGER = 3;
+const NOW = new Date('2026-12-25T12:00:00Z');
+const NOW_UNIX = NOW.getTime() / 1000;
+const DAY = 24 * 60 * 60;
+
+describe('the owner and VIP users', () => {
+  let sqlite: DatabaseSync;
+  let calls: TelegramCall[];
+  let services: Services;
+
+  /** Returns what the bot has written to each chat in reply to one message. */
+  const write = async (userId: number, text: string) => {
+    calls.length = 0;
+    const message = { message_id: 1, chat: { id: userId, type: 'private' }, text };
+    await handleUpdate(services, { message }, NOW);
+    const textsFor = (id: number) =>
+      calls
+        .filter(({ method, parameters }) => method === 'sendMessage' && parameters.chat_id === id)
+        .map(({ parameters }) => String(parameters.text))
+        .join('\n');
+    return { reply: textsFor(userId), toOwner: textsFor(OWNER) };
+  };
+
+  const invite = async () => {
+    const { reply } = await write(OWNER, '/invite');
+    const code = /https:\/\/t\.me\/TestBot\?start=(\S+)/.exec(reply)?.[1];
+    assert.ok(code, reply);
+    return code;
+  };
+
+  const addUsers = (count: number, isVip: 0 | 1) => {
+    const add = sqlite.prepare(
+      'INSERT INTO users (id, is_vip, last_active_at, created_at) VALUES (?, ?, 0, 0)',
+    );
+    for (let id = 100; id < 100 + count; id += 1) add.run(id, isVip);
+  };
+
+  const isVip = (id: number) =>
+    sqlite.prepare('SELECT is_vip AS isVip FROM users WHERE id = ?').get(id)?.isVip;
+
+  beforeEach(() => {
+    sqlite = openDatabase();
+    sqlite
+      .prepare('INSERT INTO users (id, is_owner, last_active_at, created_at) VALUES (?, 1, 0, 0)')
+      .run(OWNER);
+    const fake = fakeTelegram(({ method }) => (method === 'getMe' ? { username: 'TestBot' } : true));
+    calls = fake.calls;
+    services = { db: asD1(sqlite), telegram: fake.telegram, pixabayKey: 'key' };
+  });
+
+  it('keeps the commands of the owner from everyone else', async () => {
+    assert.match((await write(STRANGER, '/admin')).reply, /Press \/start/);
+    assert.match((await write(STRANGER, '/invite')).reply, /Press \/start/);
+
+    await write(STRANGER, '/start');
+    assert.match((await write(STRANGER, '/admin')).reply, /^I know these commands: \/times and/);
+    assert.match((await write(STRANGER, '/invite')).reply, /^I know these commands: \/times and/);
+
+    await write(FRIEND, `/start ${await invite()}`);
+    assert.match((await write(FRIEND, '/admin')).reply, /^I know these commands: \/times and/);
+    assert.match((await write(FRIEND, '/invite')).reply, /^I know these commands: \/times and/);
+    assert.equal(sqlite.prepare('SELECT count(*) AS count FROM invites').get()?.count, 0);
+  });
+
+  it('adds the commands of the owner to the menu of the owner only', async () => {
+    await write(STRANGER, '/start');
+    assert.ok(!calls.some(({ method }) => method === 'setMyCommands'));
+
+    await write(OWNER, '/start');
+    const menu = calls.find(({ method }) => method === 'setMyCommands');
+    assert.deepEqual(menu?.parameters.scope, { type: 'chat', chat_id: OWNER });
+  });
+
+  it('gives a VIP place to the first who opens an invite', async () => {
+    const code = await invite();
+
+    const friend = await write(FRIEND, `/start ${code}`);
+    assert.match(friend.reply, /You have a VIP place.*What time is it where you are/s);
+    assert.equal(friend.toOwner, `New VIP user: 1 of ${MAX_VIPS} places are taken.`);
+    assert.equal(isVip(FRIEND), 1);
+
+    assert.match((await write(STRANGER, `/start ${code}`)).reply, /This invite does not work/);
+    assert.equal(isVip(STRANGER), undefined);
+  });
+
+  it('turns a regular user into a VIP user and keeps the schedule', async () => {
+    await write(FRIEND, '/start');
+    sqlite.exec(`UPDATE users SET time_zone = 'Europe/Kyiv' WHERE id = ${FRIEND}`);
+
+    const { reply } = await write(FRIEND, `/start ${await invite()}`);
+    assert.equal(reply, 'You have a VIP place. It stays yours even if you take a long break.');
+    assert.equal(isVip(FRIEND), 1);
+    assert.equal(
+      sqlite.prepare('SELECT time_zone AS zone FROM users WHERE id = ?').get(FRIEND)?.zone,
+      'Europe/Kyiv',
+    );
+  });
+
+  it('does not spend an invite on the owner or on a VIP user', async () => {
+    await write(FRIEND, `/start ${await invite()}`);
+    const code = await invite();
+    await write(FRIEND, `/start ${code}`);
+    await write(OWNER, `/start ${code}`);
+    assert.equal(isVip(OWNER), 0);
+
+    assert.match((await write(STRANGER, `/start ${code}`)).reply, /You have a VIP place/);
+  });
+
+  it('keeps an invite while every VIP place is taken', async () => {
+    const code = await invite();
+    addUsers(MAX_VIPS, 1);
+
+    assert.match((await write(OWNER, '/invite')).reply, /VIP places are taken/);
+    assert.match((await write(FRIEND, `/start ${code}`)).reply, /This invite does not work/);
+
+    sqlite.exec('DELETE FROM users WHERE id = 100');
+    assert.match((await write(FRIEND, `/start ${code}`)).reply, /You have a VIP place/);
+  });
+
+  it('gives regular places to regular users only', async () => {
+    addUsers(MAX_REGULAR, 0);
+    sqlite.exec('UPDATE users SET is_vip = 1 WHERE id = 100');
+
+    assert.match((await write(STRANGER, '/start')).reply, /What time is it where you are/);
+    assert.match((await write(FRIEND, '/start')).reply, /all the places are taken/);
+    assert.match((await write(FRIEND, `/start ${await invite()}`)).reply, /You have a VIP place/);
+  });
+
+  it('tells the owner about a new user once and without the ID', async () => {
+    assert.equal((await write(STRANGER, '/start')).toOwner, 'New user: 1 of 50 places are taken.');
+    assert.equal((await write(STRANGER, '/start')).toOwner, '');
+  });
+
+  it('welcomes a new user even if the owner cannot be told', async (t) => {
+    t.mock.method(console, 'error', () => {});
+    const { telegram } = services;
+    services.telegram = async (method, parameters) => {
+      if ((parameters as { chat_id?: number }).chat_id === OWNER) throw new Error('Blocked');
+      return telegram(method, parameters);
+    };
+
+    assert.match((await write(STRANGER, '/start')).reply, /What time is it where you are/);
+  });
+
+  it('shows the owner numbers without the owner', async () => {
+    addUsers(3, 0);
+    sqlite.exec(`
+      UPDATE users SET is_vip = 1 WHERE id = 100;
+      UPDATE users SET time_zone = 'Europe/Kyiv', last_active_at = ${NOW_UNIX - DAY}
+        WHERE id IN (${OWNER}, 100, 101);
+      UPDATE users SET is_paused = 1 WHERE id = 102;
+      INSERT INTO send_times (user_id, minute_of_day) VALUES (${OWNER}, 60), (100, 60), (100, 90);
+    `);
+
+    assert.equal(
+      (await write(OWNER, '/admin')).reply,
+      `VIP: 1 of 50
+Regular: 2 of 50
+
+Finished setup: 1 of 3
+Paused or blocked the bot: 1
+Active this week: 2
+Pictures sent this week: 0
+
+You are not counted here.`,
+    );
+  });
+});

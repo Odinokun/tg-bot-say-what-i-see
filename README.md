@@ -4,7 +4,7 @@
 
 A Telegram bot for practising spoken English. It sends you random images at the times you choose, and you describe each one out loud in a video or voice message.
 
-Bot: [@SayWhatISeeBot](https://t.me/SayWhatISeeBot) (in development, not live yet)
+Bot: [@SayWhatISeeBot](https://t.me/SayWhatISeeBot) (in development: it sends images, but does not count answers yet)
 
 ## How it works
 
@@ -19,11 +19,21 @@ The bot does not correct your speech. It gives you something to talk about and k
 - A day ends at 03:00 local time, so an answer before bed still counts for the same day.
 - Every 7 days of a streak earn one freeze, up to 5 in reserve. A freeze covers one missed day.
 
+## Places
+
+The bot runs within the free plan of Cloudflare, so the number of users is limited: 50 regular places, open to anyone, and 50 VIP places for those who have an invite link from the owner. Each link works once.
+
+## What the bot stores
+
+- Your Telegram ID, time zone and clock format, and the times you chose.
+- When you joined, when you last used the bot and whether you have a VIP place.
+- Which images you have received and when.
+
+It does not save your name, username or the text of your messages. The bot reports only totals to the owner, such as how many places are taken.
+
 ## Stack
 
-TypeScript on Cloudflare Workers with a D1 database. Images come from [Pixabay](https://pixabay.com/).
-
-There is no bot framework: the Worker calls the Telegram Bot API directly. It runs within the free plan of Cloudflare, which is why the number of users is limited to 50.
+TypeScript on Cloudflare Workers with a D1 database. Images come from [Pixabay](https://pixabay.com/). There is no bot framework: the Worker calls the Telegram Bot API directly.
 
 ## Development
 
@@ -53,11 +63,13 @@ npm run typecheck
    node --env-file=.env scripts/set-webhook.ts https://say-what-i-see-bot.<subdomain>.workers.dev
    ```
 
-5. Send `/start` to the bot, then keep your own place outside the limit of users:
+5. Send `/start` to the bot, then make yourself the owner:
 
    ```sh
    npx wrangler d1 execute say-what-i-see --remote --command "UPDATE users SET is_owner = 1 WHERE id = <your Telegram ID>"
    ```
+
+6. Send `/start` again. Two more commands appear in your menu, and the bot answers them only to you: `/admin` shows how many people use the bot, `/invite` creates a link for a VIP user.
 
 The bot adds a few images to its pool every minute, so the first ones appear shortly after the deploy.
 

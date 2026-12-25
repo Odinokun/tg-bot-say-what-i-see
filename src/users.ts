@@ -1,13 +1,20 @@
 import { type Database, toUnix } from './database.ts';
 import { type Clock, nextSendAt } from './schedule.ts';
 
-/** Keeps the bot within the free plan. The owner is not counted. */
-export const MAX_USERS = 49;
+/** Keep the bot within the free plan. The owner is not counted. */
+export const MAX_REGULAR = 50;
+export const MAX_VIPS = 50;
 
 export interface Settings {
   timeZone: string | null;
   clock: Clock;
   sendTimes: number[];
+}
+
+export interface User extends Settings {
+  isOwner: boolean;
+  isVip: boolean;
+  isChangingTimeZone: boolean;
 }
 
 /** Notes that the user did something. Returns false if the bot does not know them. */
@@ -19,26 +26,23 @@ export async function touchUser(db: Database, id: number, now: Date): Promise<bo
   return meta.changes > 0;
 }
 
-/** Returns false if every place is taken. */
+/** Returns false if every regular place is taken. */
 export async function addUser(db: Database, id: number, now: Date): Promise<boolean> {
   const { meta } = await db
     .prepare(
       `INSERT INTO users (id, last_active_at, created_at)
        SELECT ?, ?, ?
-       WHERE (SELECT count(*) FROM users WHERE is_owner = 0) < ?`,
+       WHERE (SELECT count(*) FROM users WHERE is_owner = 0 AND is_vip = 0) < ?`,
     )
-    .bind(id, toUnix(now), toUnix(now), MAX_USERS)
+    .bind(id, toUnix(now), toUnix(now), MAX_REGULAR)
     .run();
   return meta.changes > 0;
 }
 
-export async function loadSettings(
-  db: Database,
-  id: number,
-): Promise<Settings & { isChangingTimeZone: boolean }> {
+export async function loadUser(db: Database, id: number): Promise<User> {
   const row = await db
     .prepare(
-      `SELECT time_zone AS timeZone, clock_hours AS clock,
+      `SELECT time_zone AS timeZone, clock_hours AS clock, is_owner AS isOwner, is_vip AS isVip,
               is_changing_time_zone AS isChangingTimeZone,
               (SELECT json_group_array(minute_of_day) FROM send_times WHERE user_id = users.id)
                 AS sendTimes
@@ -49,6 +53,8 @@ export async function loadSettings(
     .first<{
       timeZone: string | null;
       clock: Clock;
+      isOwner: number;
+      isVip: number;
       isChangingTimeZone: number;
       sendTimes: string;
     }>();
@@ -57,6 +63,8 @@ export async function loadSettings(
   return {
     timeZone: row.timeZone,
     clock: row.clock,
+    isOwner: row.isOwner === 1,
+    isVip: row.isVip === 1,
     isChangingTimeZone: row.isChangingTimeZone === 1,
     sendTimes: (JSON.parse(row.sendTimes) as number[]).sort((a, b) => a - b),
   };
