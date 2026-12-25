@@ -64,12 +64,12 @@ describe('the owner and VIP users', () => {
     assert.match((await write(STRANGER, '/invite')).reply, /Press \/start/);
 
     await write(STRANGER, '/start');
-    assert.match((await write(STRANGER, '/admin')).reply, /^I know these commands: \/times and/);
-    assert.match((await write(STRANGER, '/invite')).reply, /^I know these commands: \/times and/);
+    assert.match((await write(STRANGER, '/admin')).reply, /^I know these commands: \/stats, \/times and/);
+    assert.match((await write(STRANGER, '/invite')).reply, /^I know these commands: \/stats, \/times and/);
 
     await write(FRIEND, `/start ${await invite()}`);
-    assert.match((await write(FRIEND, '/admin')).reply, /^I know these commands: \/times and/);
-    assert.match((await write(FRIEND, '/invite')).reply, /^I know these commands: \/times and/);
+    assert.match((await write(FRIEND, '/admin')).reply, /^I know these commands: \/stats, \/times and/);
+    assert.match((await write(FRIEND, '/invite')).reply, /^I know these commands: \/stats, \/times and/);
     assert.equal(sqlite.prepare('SELECT count(*) AS count FROM invites').get()?.count, 0);
   });
 
@@ -80,6 +80,17 @@ describe('the owner and VIP users', () => {
     await write(OWNER, '/start');
     const menu = calls.find(({ method }) => method === 'setMyCommands');
     assert.deepEqual(menu?.parameters.scope, { type: 'chat', chat_id: OWNER });
+  });
+
+  it('reminds the owner of these commands on /start', async () => {
+    await write(STRANGER, '/start');
+    sqlite.exec(`
+      UPDATE users SET time_zone = 'Europe/Kyiv';
+      INSERT INTO send_times (user_id, minute_of_day) VALUES (${OWNER}, 60), (${STRANGER}, 60);
+    `);
+
+    assert.match((await write(OWNER, '/start')).reply, /every day at 01:00.*\/admin and \/invite$/s);
+    assert.match((await write(STRANGER, '/start')).reply, /every day at 01:00.*\/timezone$/s);
   });
 
   it('gives a VIP place to the first who opens an invite', async () => {
@@ -161,6 +172,18 @@ describe('the owner and VIP users', () => {
         WHERE id IN (${OWNER}, 100, 101);
       UPDATE users SET is_paused = 1 WHERE id = 102;
       INSERT INTO send_times (user_id, minute_of_day) VALUES (${OWNER}, 60), (100, 60), (100, 90);
+      INSERT INTO prompts (id, user_id, pixabay_id, photo_file_id, message_id, sent_at) VALUES
+        (1, ${OWNER}, 7, 'photo', 1, ${NOW_UNIX - DAY}),
+        (2, 100, 7, 'photo', 1, ${NOW_UNIX - 10 * DAY}),
+        (3, 100, 7, 'photo', 2, ${NOW_UNIX - DAY}),
+        (4, 101, 7, 'photo', 1, ${NOW_UNIX - DAY});
+      INSERT INTO recordings
+        (prompt_id, user_id, message_id, kind, file_id, duration_seconds, practice_day, created_at)
+        VALUES
+        (1, ${OWNER}, 11, 'voice', 'file', 40, '2026-12-24', 0),
+        (2, 100, 12, 'voice', 'file', 40, '2026-12-15', 0),
+        (3, 100, 13, 'voice', 'file', 40, '2026-12-24', 0),
+        (3, 100, 14, 'voice', 'file', 40, '2026-12-24', 0);
     `);
 
     assert.equal(
@@ -171,7 +194,8 @@ Regular: 2 of 50
 Finished setup: 1 of 3
 Paused or blocked the bot: 1
 Active this week: 2
-Pictures sent this week: 0
+Pictures sent this week: 2
+Answers this week: 1
 
 You are not counted here.`,
     );

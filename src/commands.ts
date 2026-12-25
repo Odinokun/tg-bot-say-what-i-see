@@ -1,6 +1,7 @@
 import type { Telegram } from './telegram.ts';
 
 const USER_COMMANDS = [
+  { command: 'stats', description: 'See your streak and totals' },
   { command: 'times', description: 'Choose when pictures come' },
   { command: 'timezone', description: 'Change your time zone' },
 ];
