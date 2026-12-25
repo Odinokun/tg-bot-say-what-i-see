@@ -1,5 +1,6 @@
 import { handleUpdate } from './conversation.ts';
 import { refillPool } from './image-pool.ts';
+import { checkInactiveUsers } from './inactivity.ts';
 import { type Services, sendDueImages } from './sending.ts';
 import { type Update, WEBHOOK_PATH, connectTelegram, webhookSecret } from './telegram.ts';
 
@@ -34,9 +35,11 @@ export default {
 
   async scheduled(_controller, env) {
     const now = new Date();
-    const dueUsers = await sendDueImages(servicesFrom(env), now);
+    const services = servicesFrom(env);
 
-    // The pool can wait: a run has a limit on queries.
-    if (dueUsers === 0) await refillPool(env.DB, env.PIXABAY_KEY, now);
+    // A run has a limit on queries, so only the images are always on time.
+    if ((await sendDueImages(services, now)) > 0) return;
+    if ((await checkInactiveUsers(services, now)) > 0) return;
+    await refillPool(env.DB, env.PIXABAY_KEY, now);
   },
 } satisfies ExportedHandler<Env>;
