@@ -1,5 +1,5 @@
 import { describeUsage, inviteVip, reportNewUser } from './admin.ts';
-import { buttonMenu, commandBehind, showOwnerCommands } from './commands.ts';
+import { buttonMenu, commandBehind } from './commands.ts';
 import { acceptInvite } from './invites.ts';
 import { isTimeZone, localDateAt, minuteOfDayAt, practiceDayAt } from './local-time.ts';
 import {
@@ -216,7 +216,6 @@ async function start(
     return reportNewUser(services, 'regular', now);
   }
 
-  if (user.isOwner) await showOwnerCommands(services.telegram, userId);
   if (user.timeZone === null) return say(services, userId, ASK_CURRENT_TIME);
 
   // Saving again resumes the schedule of someone who had blocked the bot.

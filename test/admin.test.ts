@@ -74,16 +74,7 @@ describe('the owner and VIP users', () => {
     assert.equal(sqlite.prepare('SELECT count(*) AS count FROM invites').get()?.count, 0);
   });
 
-  it('adds the commands of the owner to the menu of the owner only', async () => {
-    await write(STRANGER, '/start');
-    assert.ok(!calls.some(({ method }) => method === 'setMyCommands'));
-
-    await write(OWNER, '/start');
-    const menu = calls.find(({ method }) => method === 'setMyCommands');
-    assert.deepEqual(menu?.parameters.scope, { type: 'chat', chat_id: OWNER });
-  });
-
-  it('reminds the owner of these commands on /start', async () => {
+  it('shows these commands to the owner only', async () => {
     await write(STRANGER, '/start');
     sqlite.exec(`
       UPDATE users SET time_zone = 'Europe/Kyiv';

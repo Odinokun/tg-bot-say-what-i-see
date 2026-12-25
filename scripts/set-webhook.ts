@@ -1,7 +1,6 @@
-// Tells Telegram where the bot lives and which commands it has.
+// Tells Telegram where the bot lives.
 // Usage: node --env-file=.env scripts/set-webhook.ts https://<worker>.workers.dev
 
-import { showCommands } from '../src/commands.ts';
 import { WEBHOOK_PATH, connectTelegram, webhookSecret } from '../src/telegram.ts';
 
 const token = process.env.BOT_TOKEN;
@@ -18,6 +17,5 @@ await telegram('setWebhook', {
   secret_token: await webhookSecret(token),
   allowed_updates: ['message', 'callback_query'],
 });
-await showCommands(telegram);
 
 console.log(`Telegram now sends updates to ${url}`);

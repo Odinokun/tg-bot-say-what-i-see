@@ -14,7 +14,7 @@ Bot: [@SayWhatISeeBot](https://t.me/SayWhatISeeBot) (in development)
 4. Record more about the same image if you like: everything before the next image is one answer. Telegram stops a video message after a minute, so a longer answer takes several.
 5. Answer at least one image a day to keep your streak. `/stats` shows the streak and the totals.
 
-Once you have a schedule, the commands are also buttons under the input field.
+Once you have a schedule, a menu of buttons appears under the input field. If it goes missing, send `/start`.
 
 The bot does not correct your speech. It gives you something to talk about and keeps count of your days, answers and minutes.
 
@@ -76,7 +76,7 @@ npm run typecheck
    npx wrangler d1 execute say-what-i-see --remote --command "UPDATE users SET is_owner = 1 WHERE id = <your Telegram ID>"
    ```
 
-6. Send `/start` again. Two more commands appear in your menu, and the bot answers them only to you: `/admin` shows how many people use the bot, `/invite` creates a link for a VIP user.
+6. Choose your times, or send `/start` again if you already have. Your menu has two more buttons, and the bot answers them only to you: `/admin` shows how many people use the bot, `/invite` creates a link for a VIP user.
 
 The bot adds a few images to its pool every minute, so the first ones appear shortly after the deploy.
 
