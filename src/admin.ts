@@ -1,5 +1,6 @@
 import { type Database, toUnix } from './database.ts';
 import { createInvite } from './invites.ts';
+import { logError } from './log.ts';
 import type { Services } from './sending.ts';
 import { MAX_REGULAR, MAX_VIPS } from './users.ts';
 
@@ -81,6 +82,6 @@ export async function reportNewUser(
         : `New user: ${regular} of ${MAX_REGULAR} places are taken.`;
     await telegram('sendMessage', { chat_id: owner.id, text });
   } catch (error) {
-    console.error('Could not tell the owner about a new user:', error);
+    logError('Could not tell the owner about a new user', error);
   }
 }

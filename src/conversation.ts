@@ -3,6 +3,7 @@ import { buttonMenu, commandBehind } from './commands.ts';
 import { STAY_BUTTON } from './inactivity.ts';
 import { acceptInvite } from './invites.ts';
 import { isTimeZone, localDateAt, minuteOfDayAt, practiceDayAt } from './local-time.ts';
+import { logError } from './log.ts';
 import {
   MIN_ANSWER_SECONDS,
   type Recording,
@@ -359,7 +360,7 @@ async function handleSwap(
       notice = SWAP_NOTICES[await swapImage(services, from.id, message.message_id, swapsBefore)];
     }
   } catch (error) {
-    console.error('Could not swap an image:', error);
+    logError('Could not swap an image', error);
     notice = SWAP_FAILED;
   }
   await services.telegram('answerCallbackQuery', { callback_query_id: id, text: notice });
