@@ -96,6 +96,16 @@ describe('recordings', () => {
     );
   });
 
+  it('offers to go on when Telegram has stopped a video message', async () => {
+    const hint = /\n\nNot finished\? Record another one, it will be added\.$/;
+    sendPicture();
+
+    assert.match(String(await record(59)), hint);
+    assert.match(String(await record(60)), hint);
+    assert.doesNotMatch(String(await record(58)), hint);
+    assert.doesNotMatch(String(await record(90, { kind: 'voice' })), hint);
+  });
+
   it('starts a new answer with every new picture', async () => {
     sendPicture('2026-12-25T07:00:00Z');
     await record(40);
