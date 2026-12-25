@@ -6,7 +6,7 @@ Bot: [@SayWhatISeeBot](https://t.me/SayWhatISeeBot) (in development, not live ye
 
 ## How it works
 
-1. Choose your time zone and the times of day when you want an image.
+1. Tell the bot what time it is where you are, so it knows your time zone, and choose the times of day when you want an image. Both `19:45` and `7:45 PM` work.
 2. When an image arrives, record a video message or a voice message describing it. The first recording has to be at least 30 seconds long.
 3. Answer at least one image a day to keep your streak.
 

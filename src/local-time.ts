@@ -61,6 +61,11 @@ export function localDateAt(instant: Date, timeZone: string): LocalDate {
   return toLocalDate(wallClock(instant.getTime(), timeZone));
 }
 
+/** Minutes since midnight on a local clock. */
+export function minuteOfDayAt(instant: Date, timeZone: string): number {
+  return (wallClock(instant.getTime(), timeZone) % DAY) / MINUTE;
+}
+
 /**
  * The day an answer counts for. It ends at 03:00 local time, so an answer
  * recorded before bed belongs to the day that is ending.
