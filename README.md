@@ -4,7 +4,7 @@
 
 A Telegram bot for practising spoken English. It sends you random images at the times you choose, and you describe each one out loud in a video or voice message.
 
-Bot: [@SayWhatISeeBot](https://t.me/SayWhatISeeBot) (in development)
+Bot: [@SayWhatISeeBot](https://t.me/SayWhatISeeBot)
 
 ## How it works
 
