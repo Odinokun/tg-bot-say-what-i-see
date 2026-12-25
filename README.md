@@ -15,7 +15,7 @@ Bot: [@SayWhatISeeBot](https://t.me/SayWhatISeeBot)
 5. Answer at least one image a day to keep your streak. `/stats` shows the streak and the totals.
 6. On the 1st of a month the time machine brings back an image you described two months earlier. Describe it again, and the bot sends you your old answer to compare.
 
-Once you have a schedule, a menu of buttons appears under the input field. If it goes missing, send `/start`.
+Once you have a schedule, a menu of buttons appears under the input field. Telegram removes it if you delete the message it came with. The reply to your next answer brings it back, and so does `/start`.
 
 The bot does not correct your speech. It gives you something to talk about and keeps count of your days, answers and minutes.
 

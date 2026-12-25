@@ -106,7 +106,8 @@ async function handleMessage(services: Services, message: Message, now: Date): P
   if (text === '') return;
 
   if (command === 'stats') {
-    return say(services, userId, await describeProgress(services, userId, user, now));
+    const progress = await describeProgress(services, userId, user, now);
+    return say(services, userId, progress, menuFor(user));
   }
   if (user.isOwner && command === 'admin') {
     return say(services, userId, await describeUsage(services.db, now));
@@ -178,6 +179,7 @@ async function acceptRecording(
         services,
         userId,
         `Your answer counts: ${formatDuration(outcome.seconds)}.\nYour streak: ${countOf(current, 'day')}.${hint}`,
+        menuFor(user),
       );
       await removeSwapButton(services, userId, outcome.picture);
       return showOldAnswer(services, userId, outcome.picture.id);
@@ -433,7 +435,12 @@ function formatDuration(seconds: number): string {
   return `${countOf(minutes, 'minute')} ${countOf(rest, 'second')}`;
 }
 
-/** Before there is a schedule, the user has to type, and the menu would be in the way. */
+/**
+ * Before there is a schedule, the user has to type, and the menu would be in the way.
+ *
+ * Telegram drops the menu when the message that brought it is deleted, so the
+ * replies that people get regularly bring it again.
+ */
 function menuFor({ isOwner, timeZone, sendTimes }: User): object | undefined {
   return timeZone === null || sendTimes.length === 0 ? undefined : buttonMenu(isOwner);
 }
