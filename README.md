@@ -10,8 +10,9 @@ Bot: [@SayWhatISeeBot](https://t.me/SayWhatISeeBot) (in development)
 
 1. Tell the bot what time it is where you are, so it knows your time zone, and choose the times of day when you want an image. Both `19:45` and `7:45 PM` work.
 2. When an image arrives, record a video message or a voice message describing it. The first recording has to be at least 30 seconds long.
-3. Record more about the same image if you like: everything before the next image is one answer.
-4. Answer at least one image a day to keep your streak. `/stats` shows the streak and the totals.
+3. If you have nothing to say about an image, press "Another image" under it before you answer. Each image can be swapped up to 3 times.
+4. Record more about the same image if you like: everything before the next image is one answer.
+5. Answer at least one image a day to keep your streak. `/stats` shows the streak and the totals.
 
 The bot does not correct your speech. It gives you something to talk about and keeps count of your days, answers and minutes.
 
@@ -28,7 +29,7 @@ The bot runs within the free plan of Cloudflare, so the number of users is limit
 
 - Your Telegram ID, time zone and clock format, and the times you chose.
 - When you joined, when you last used the bot and whether you have a VIP place.
-- Which images you have received and when.
+- Which images you have received, when, and how many times you swapped them.
 - For each recording that counts: its length, its day and the ID of the file in Telegram. The bot does not download or listen to the recordings, they stay in Telegram.
 
 It does not save your name, username or the text of your messages. The bot reports only totals to the owner, such as how many places are taken.

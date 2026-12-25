@@ -13,10 +13,18 @@ export interface Recording {
   seconds: number;
 }
 
+export interface Picture {
+  id: number;
+  messageId: number;
+  swapsUsed: number;
+  /** Empty until there is a recording about the picture. */
+  recordedSeconds: number | null;
+}
+
 export type Outcome =
   | { status: 'no picture' | 'too short' | 'repeated' }
   /** `seconds` is the length of everything recorded about the picture. */
-  | { status: 'answered' | 'extended'; seconds: number };
+  | { status: 'answered' | 'extended'; seconds: number; picture: Picture };
 
 export interface Progress extends StreakSummary {
   answers: number;
@@ -30,9 +38,25 @@ export function recordingIn(message: Message): Recording | null {
   return { messageId: message.message_id, kind, fileId: file.file_id, seconds: file.duration };
 }
 
+/** The picture sent last. It is the one that new recordings are about. */
+export function loadCurrentPicture(db: Database, userId: number): Promise<Picture | null> {
+  return db
+    .prepare(
+      `SELECT id, message_id AS messageId, swaps_used AS swapsUsed,
+              (SELECT sum(duration_seconds) FROM recordings WHERE prompt_id = prompts.id)
+                AS recordedSeconds
+       FROM prompts
+       WHERE user_id = ?
+       ORDER BY sent_at DESC, id DESC
+       LIMIT 1`,
+    )
+    .bind(userId)
+    .first<Picture>();
+}
+
 /**
- * Adds a recording to the picture sent last. All the recordings about a
- * picture are one answer, and only the first of them has to be long enough.
+ * Adds a recording to the current picture. All the recordings about a picture
+ * are one answer, and only the first of them has to be long enough.
  */
 export async function saveRecording(
   db: Database,
@@ -41,17 +65,7 @@ export async function saveRecording(
   { messageId, kind, fileId, seconds }: Recording,
   now: Date,
 ): Promise<Outcome> {
-  const picture = await db
-    .prepare(
-      `SELECT id, (SELECT sum(duration_seconds) FROM recordings WHERE prompt_id = prompts.id)
-                AS recordedSeconds
-       FROM prompts
-       WHERE user_id = ?
-       ORDER BY sent_at DESC, id DESC
-       LIMIT 1`,
-    )
-    .bind(userId)
-    .first<{ id: number; recordedSeconds: number | null }>();
+  const picture = await loadCurrentPicture(db, userId);
   if (!picture) return { status: 'no picture' };
 
   const isFirst = picture.recordedSeconds === null;
@@ -80,6 +94,7 @@ export async function saveRecording(
   return {
     status: isFirst ? 'answered' : 'extended',
     seconds: (picture.recordedSeconds ?? 0) + seconds,
+    picture,
   };
 }
 

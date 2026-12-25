@@ -1,6 +1,7 @@
-import { type Database, toUnix } from './database.ts';
+import { type Database, type Statement, toUnix } from './database.ts';
 import { type PoolImage, dropImage, pickImage } from './image-pool.ts';
 import { findImageUrl } from './pixabay.ts';
+import { type Picture, loadCurrentPicture } from './recordings.ts';
 import { nextSendAt } from './schedule.ts';
 import { type Message, type Telegram, TelegramError, escapeHtml } from './telegram.ts';
 
@@ -9,6 +10,13 @@ import { type Message, type Telegram, TelegramError, escapeHtml } from './telegr
 const USERS_PER_RUN = 5;
 const RETRY_FOR = 5 * 60;
 const MAX_MISSING_IMAGES = 3;
+
+/** How many times one picture can be replaced. */
+const MAX_SWAPS = 3;
+/** Begins the data of the button. The number of swaps before the press follows. */
+export const SWAP_BUTTON = 'swap:';
+
+export type SwapOutcome = 'swapped' | 'repeated' | 'answered' | 'outdated';
 
 export interface Services {
   db: Database;
@@ -88,8 +96,9 @@ export async function sendImage(services: Services, userId: number, now: Date): 
     photo,
     caption: captionFor(image),
     parse_mode: 'HTML',
+    reply_markup: swapKeyboard(0),
   });
-  const fileId = message.photo?.at(-1)?.file_id ?? photo;
+  const fileId = fileIdOf(message) ?? photo;
 
   await db.batch([
     db
@@ -98,13 +107,104 @@ export async function sendImage(services: Services, userId: number, now: Date): 
          VALUES (?, ?, ?, ?, ?)`,
       )
       .bind(userId, image.id, fileId, message.message_id, toUnix(now)),
+    ...rememberImage(db, userId, image.id, fileId),
+  ]);
+}
+
+/**
+ * Puts another image into the message with the current picture. `swapsBefore`
+ * comes from the pressed button, so a double tap takes one swap and not two.
+ */
+export async function swapImage(
+  services: Services,
+  userId: number,
+  messageId: number,
+  swapsBefore: number,
+): Promise<SwapOutcome> {
+  const { db, telegram } = services;
+  const picture = await loadCurrentPicture(db, userId);
+  if (picture?.messageId !== messageId) return 'outdated';
+  if (picture.recordedSeconds !== null) return 'answered';
+  if (swapsBefore >= MAX_SWAPS) return 'repeated';
+
+  const { meta } = await db
+    .prepare('UPDATE prompts SET swaps_used = ? WHERE id = ? AND swaps_used <= ?')
+    .bind(swapsBefore + 1, picture.id, swapsBefore)
+    .run();
+  if (meta.changes === 0) return 'repeated';
+
+  try {
+    const { image, photo } = await findPhoto(services, userId);
+    const message = await telegram<Message>('editMessageMedia', {
+      chat_id: userId,
+      message_id: messageId,
+      media: { type: 'photo', media: photo, caption: captionFor(image), parse_mode: 'HTML' },
+      reply_markup: swapKeyboard(swapsBefore + 1),
+    });
+    const fileId = fileIdOf(message) ?? photo;
+
+    await db.batch([
+      db
+        .prepare('UPDATE prompts SET pixabay_id = ?, photo_file_id = ? WHERE id = ?')
+        .bind(image.id, fileId, picture.id),
+      ...rememberImage(db, userId, image.id, fileId),
+    ]);
+    return 'swapped';
+  } catch (error) {
+    // A swap that did not work is not used up.
+    await db
+      .prepare('UPDATE prompts SET swaps_used = ? WHERE id = ?')
+      .bind(picture.swapsUsed, picture.id)
+      .run();
+    throw error;
+  }
+}
+
+/** An answer is about the image it was given to, so there is nothing to swap after it. */
+export async function removeSwapButton(
+  { telegram }: Services,
+  userId: number,
+  picture: Picture,
+): Promise<void> {
+  if (picture.swapsUsed >= MAX_SWAPS) return;
+  await telegram('editMessageReplyMarkup', {
+    chat_id: userId,
+    message_id: picture.messageId,
+    reply_markup: swapKeyboard(MAX_SWAPS),
+  });
+}
+
+function swapKeyboard(swapsUsed: number): object {
+  const left = MAX_SWAPS - swapsUsed;
+  if (left === 0) return { inline_keyboard: [] };
+
+  const button = {
+    text: `Another image (${left} left)`,
+    callback_data: `${SWAP_BUTTON}${swapsUsed}`,
+  };
+  return { inline_keyboard: [[button]] };
+}
+
+/** The user will not get the image again, and Telegram will not have to download it. */
+function rememberImage(
+  db: Database,
+  userId: number,
+  imageId: number,
+  fileId: string,
+): Statement[] {
+  return [
     db
       .prepare('INSERT INTO seen_images (user_id, pixabay_id) VALUES (?, ?) ON CONFLICT DO NOTHING')
-      .bind(userId, image.id),
+      .bind(userId, imageId),
     db
       .prepare('UPDATE images SET photo_file_id = ? WHERE pixabay_id = ? AND photo_file_id IS NULL')
-      .bind(fileId, image.id),
-  ]);
+      .bind(fileId, imageId),
+  ];
+}
+
+/** The largest size comes last. */
+function fileIdOf(message: Message): string | undefined {
+  return message.photo?.at(-1)?.file_id;
 }
 
 /** Picks an image and finds what to give Telegram: its own copy or a fresh URL. */

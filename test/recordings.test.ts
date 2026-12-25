@@ -25,7 +25,8 @@ describe('recordings', () => {
     const file = { file_id: `file-${messageId}`, duration: seconds };
     const message = { message_id: messageId, chat: { id: USER, type: 'private' }, [kind]: file };
     await handleUpdate(services, { message }, new Date(at));
-    return calls.at(-1)?.parameters.text as string | undefined;
+    const reply = calls.findLast(({ method }) => method === 'sendMessage');
+    return reply?.parameters.text as string | undefined;
   };
 
   const write = async (text: string, at = NOON) => {

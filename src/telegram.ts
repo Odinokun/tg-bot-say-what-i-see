@@ -44,6 +44,8 @@ interface RecordedFile {
 export interface CallbackQuery {
   id: string;
   from: { id: number };
+  /** The message with the button. */
+  message?: { message_id: number };
   data?: string;
 }
 
