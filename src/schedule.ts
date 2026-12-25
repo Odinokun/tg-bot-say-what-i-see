@@ -12,6 +12,17 @@ export function parseSendTime(text: string): number | null {
   return hours * 60 + minutes;
 }
 
+/** Reads a list such as "8:30, 13:00 and 19:45", sorted and without repeats. */
+export function parseSendTimes(text: string): number[] | null {
+  const times = text
+    .split(/[\s,;]+|\band\b/i)
+    .filter((part) => part !== '')
+    .map(parseSendTime);
+
+  if (times.length === 0 || times.includes(null)) return null;
+  return [...new Set(times as number[])].sort((a, b) => a - b);
+}
+
 export function formatSendTime(minuteOfDay: number): string {
   const hours = String(Math.floor(minuteOfDay / 60)).padStart(2, '0');
   const minutes = String(minuteOfDay % 60).padStart(2, '0');

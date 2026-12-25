@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { formatSendTime, nextSendAt, parseSendTime } from '../src/schedule.ts';
+import { formatSendTime, nextSendAt, parseSendTime, parseSendTimes } from '../src/schedule.ts';
 
 const KYIV = 'Europe/Kyiv';
 const MORNING = 8 * 60;
@@ -18,6 +18,20 @@ describe('parseSendTime', () => {
   it('rejects times that do not exist and other text', () => {
     for (const text of ['24:00', '12:60', '9', '9:5', '9:30 pm', 'noon', '']) {
       assert.equal(parseSendTime(text), null, text);
+    }
+  });
+});
+
+describe('parseSendTimes', () => {
+  it('reads several times in any order, without repeats', () => {
+    for (const text of ['19:45 8:30', '8:30, 19:45', '8:30 and 19:45', '08:30;19:45\n8:30']) {
+      assert.deepEqual(parseSendTimes(text), [510, 1185], text);
+    }
+  });
+
+  it('rejects the whole list if one time is wrong', () => {
+    for (const text of ['8:30 25:00', '8:30 or later', '', ' , ']) {
+      assert.equal(parseSendTimes(text), null, text);
     }
   });
 });
