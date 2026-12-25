@@ -18,7 +18,13 @@ import {
   parseTime,
   parseTimes,
 } from './schedule.ts';
-import type { Services } from './sending.ts';
+import {
+  SWAP_BUTTON,
+  type Services,
+  type SwapOutcome,
+  removeSwapButton,
+  swapImage,
+} from './sending.ts';
 import { DAYS_PER_FREEZE, MAX_FREEZES } from './streak.ts';
 import type { CallbackQuery, Message, Update } from './telegram.ts';
 import { mainCityOf, placesWhere } from './time-zones.ts';
@@ -45,6 +51,15 @@ const VIP_PLACE = 'You have a VIP place. It stays yours even if you take a long 
 const BAD_INVITE =
   'This invite does not work. Each link works only once, so ask for a new one. Or press /start to join without it.';
 const OWNER_HINT = 'For the owner: /admin and /invite';
+
+const SWAP_FAILED = 'I could not get another picture. Please try again.';
+/** What pops up after a press. A new picture speaks for itself. */
+const SWAP_NOTICES: Record<SwapOutcome, string | undefined> = {
+  swapped: undefined,
+  repeated: undefined,
+  answered: 'You have already described this picture.',
+  outdated: 'You have a newer picture. Describe that one.',
+};
 
 const EXAMPLE_TIMES: Record<Clock, string> = {
   12: '8:30 AM, 1 PM, 7:45 PM',
@@ -133,11 +148,12 @@ async function acceptRecording(
     case 'answered': {
       const today = practiceDayAt(now, user.timeZone);
       const { current } = await loadProgress(services.db, userId, today);
-      return say(
+      await say(
         services,
         userId,
         `Your answer counts: ${formatDuration(outcome.seconds)}.\nYour streak: ${countOf(current, 'day')}.`,
       );
+      return removeSwapButton(services, userId, outcome.picture);
     }
   }
 }
@@ -234,6 +250,8 @@ async function offerPlaces(
 }
 
 async function handleButton(services: Services, query: CallbackQuery, now: Date): Promise<void> {
+  if (query.data?.startsWith(SWAP_BUTTON)) return handleSwap(services, query, now);
+
   // Until this is answered, the button keeps showing that it is loading.
   await services.telegram('answerCallbackQuery', { callback_query_id: query.id });
 
@@ -251,6 +269,26 @@ async function handleButton(services: Services, query: CallbackQuery, now: Date)
       await saveAndDescribe(services, userId, { ...user, timeZone }, now),
     );
   }
+}
+
+/** Answers the press last, so that the button shows the loading while the image changes. */
+async function handleSwap(
+  services: Services,
+  { id, from, message, data = '' }: CallbackQuery,
+  now: Date,
+): Promise<void> {
+  const swapsBefore = Number(data.slice(SWAP_BUTTON.length));
+  let notice: string | undefined;
+  try {
+    const isKnown = await touchUser(services.db, from.id, now);
+    if (isKnown && message && Number.isInteger(swapsBefore)) {
+      notice = SWAP_NOTICES[await swapImage(services, from.id, message.message_id, swapsBefore)];
+    }
+  } catch (error) {
+    console.error('Could not swap an image:', error);
+    notice = SWAP_FAILED;
+  }
+  await services.telegram('answerCallbackQuery', { callback_query_id: id, text: notice });
 }
 
 async function changeSendTimes(
