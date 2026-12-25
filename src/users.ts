@@ -30,11 +30,11 @@ export async function touchUser(db: Database, id: number, now: Date): Promise<bo
 export async function addUser(db: Database, id: number, now: Date): Promise<boolean> {
   const { meta } = await db
     .prepare(
-      `INSERT INTO users (id, last_active_at, created_at)
-       SELECT ?, ?, ?
+      `INSERT INTO users (id, last_active_at)
+       SELECT ?, ?
        WHERE (SELECT count(*) FROM users WHERE is_owner = 0 AND is_vip = 0) < ?`,
     )
-    .bind(id, toUnix(now), toUnix(now), MAX_REGULAR)
+    .bind(id, toUnix(now), MAX_REGULAR)
     .run();
   return meta.changes > 0;
 }

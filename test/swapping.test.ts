@@ -53,7 +53,7 @@ describe('swapping an image', () => {
   beforeEach(async () => {
     sqlite = openDatabase();
     sqlite.exec(`
-      INSERT INTO users (id, time_zone, last_active_at, created_at) VALUES (${USER}, 'UTC', 0, 0);
+      INSERT INTO users (id, time_zone, last_active_at) VALUES (${USER}, 'UTC', 0);
       INSERT INTO images (pixabay_id, type, page_url, author, shuffle) VALUES
         (1, 'photo', 'https://pixabay.com/1/', 'Ann', 0.1),
         (2, 'photo', 'https://pixabay.com/2/', 'Ben', 0.2),

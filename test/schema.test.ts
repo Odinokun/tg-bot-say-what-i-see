@@ -13,15 +13,15 @@ describe('database schema', () => {
     db
       .prepare(
         `INSERT INTO recordings
-           (prompt_id, user_id, message_id, kind, file_id, duration_seconds, practice_day, created_at)
-         VALUES (1, 1, ?, ?, 'file', 45, '2026-12-25', 0)`,
+           (prompt_id, user_id, message_id, kind, file_id, duration_seconds, practice_day)
+         VALUES (1, 1, ?, ?, 'file', 45, '2026-12-25')`,
       )
       .run(messageId, kind);
 
   beforeEach(() => {
     db = openDatabase();
     db.exec(`
-      INSERT INTO users (id, last_active_at, created_at) VALUES (1, 0, 0);
+      INSERT INTO users (id, last_active_at) VALUES (1, 0);
       INSERT INTO send_times (user_id, minute_of_day) VALUES (1, 480);
       INSERT INTO prompts (id, user_id, pixabay_id, photo_file_id, message_id, sent_at)
         VALUES (1, 1, 100, 'photo', 10, 0);

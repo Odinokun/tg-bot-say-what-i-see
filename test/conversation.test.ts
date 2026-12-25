@@ -214,7 +214,7 @@ describe('handleUpdate', () => {
   });
 
   it('takes no new users when every regular place is taken', async () => {
-    const add = sqlite.prepare('INSERT INTO users (id, last_active_at, created_at) VALUES (?, 0, 0)');
+    const add = sqlite.prepare('INSERT INTO users (id, last_active_at) VALUES (?, 0)');
     for (let id = 100; id < 100 + MAX_REGULAR; id += 1) add.run(id);
 
     assert.match(await write('/start'), /all the places are taken/);

@@ -1,4 +1,4 @@
-import { type Database, toUnix } from './database.ts';
+import type { Database } from './database.ts';
 import { type LocalDate, practiceDayAt } from './local-time.ts';
 import { type StreakSummary, summarizeStreak } from './streak.ts';
 import type { Message } from './telegram.ts';
@@ -82,20 +82,11 @@ export async function saveRecording(
   const { meta } = await db
     .prepare(
       `INSERT INTO recordings
-         (prompt_id, user_id, message_id, kind, file_id, duration_seconds, practice_day, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+         (prompt_id, user_id, message_id, kind, file_id, duration_seconds, practice_day)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (user_id, message_id) DO NOTHING`,
     )
-    .bind(
-      picture.id,
-      userId,
-      messageId,
-      kind,
-      fileId,
-      seconds,
-      practiceDayAt(now, timeZone),
-      toUnix(now),
-    )
+    .bind(picture.id, userId, messageId, kind, fileId, seconds, practiceDayAt(now, timeZone))
     .run();
   if (meta.changes === 0) return { status: 'repeated' };
 
