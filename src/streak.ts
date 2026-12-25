@@ -1,7 +1,7 @@
 import { type LocalDate, daysBetween } from './local-time.ts';
 
-const DAYS_PER_FREEZE = 7;
-const MAX_FREEZES = 5;
+export const DAYS_PER_FREEZE = 7;
+export const MAX_FREEZES = 5;
 
 export interface StreakSummary {
   /** Days practised in the running streak. Days covered by a freeze are not counted. */

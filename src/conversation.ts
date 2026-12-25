@@ -1,16 +1,25 @@
 import { describeUsage, inviteVip, reportNewUser } from './admin.ts';
 import { showOwnerCommands } from './commands.ts';
 import { acceptInvite } from './invites.ts';
-import { isTimeZone, localDateAt, minuteOfDayAt } from './local-time.ts';
+import { isTimeZone, localDateAt, minuteOfDayAt, practiceDayAt } from './local-time.ts';
+import {
+  MIN_ANSWER_SECONDS,
+  type Recording,
+  loadProgress,
+  recordingIn,
+  saveRecording,
+} from './recordings.ts';
 import {
   type Clock,
   clockOf,
   formatTime,
   lacksHalfOfDay,
+  nextSendAt,
   parseTime,
   parseTimes,
 } from './schedule.ts';
 import type { Services } from './sending.ts';
+import { DAYS_PER_FREEZE, MAX_FREEZES } from './streak.ts';
 import type { CallbackQuery, Message, Update } from './telegram.ts';
 import { mainCityOf, placesWhere } from './time-zones.ts';
 import {
@@ -57,8 +66,14 @@ async function handleMessage(services: Services, message: Message, now: Date): P
   const user = isKnown ? await loadUser(services.db, userId) : null;
   if (command === 'start') return start(services, userId, user, argument, now);
   if (!user) return say(services, userId, 'Press /start to begin.');
+
+  const recording = recordingIn(message);
+  if (recording) return acceptRecording(services, userId, user, recording, now);
   if (text === '') return;
 
+  if (command === 'stats') {
+    return say(services, userId, await describeProgress(services, userId, user, now));
+  }
   if (user.isOwner && command === 'admin') {
     return say(services, userId, await describeUsage(services.db, now));
   }
@@ -81,7 +96,70 @@ async function handleMessage(services: Services, message: Message, now: Date): P
     }
     if (/^\d/.test(text)) return changeSendTimes(services, userId, user, text, now);
   }
-  return say(services, userId, 'I know these commands: /times and /timezone.');
+  return say(services, userId, 'I know these commands: /stats, /times and /timezone.');
+}
+
+async function acceptRecording(
+  services: Services,
+  userId: number,
+  user: User,
+  recording: Recording,
+  now: Date,
+): Promise<void> {
+  // Without a time zone there has been no picture either.
+  if (user.timeZone === null) return say(services, userId, ASK_CURRENT_TIME);
+
+  const outcome = await saveRecording(services.db, userId, user.timeZone, recording, now);
+  switch (outcome.status) {
+    case 'repeated':
+      return;
+    case 'no picture': {
+      const next = nextSendAt(user.sendTimes, now, user.timeZone);
+      const schedule = describeSchedule(user, next, now);
+      return say(services, userId, `I have not sent you a picture yet.\n\n${schedule}`);
+    }
+    case 'too short':
+      return say(
+        services,
+        userId,
+        `This recording is only ${formatDuration(recording.seconds)} long, so it does not count. The first one about a picture has to be at least ${MIN_ANSWER_SECONDS} seconds. Try again!`,
+      );
+    case 'extended':
+      return say(
+        services,
+        userId,
+        `Added. You have talked about this picture for ${formatDuration(outcome.seconds)}.`,
+      );
+    case 'answered': {
+      const today = practiceDayAt(now, user.timeZone);
+      const { current } = await loadProgress(services.db, userId, today);
+      return say(
+        services,
+        userId,
+        `Your answer counts: ${formatDuration(outcome.seconds)}.\nYour streak: ${countOf(current, 'day')}.`,
+      );
+    }
+  }
+}
+
+async function describeProgress(
+  { db }: Services,
+  userId: number,
+  { timeZone }: User,
+  now: Date,
+): Promise<string> {
+  const today = practiceDayAt(now, timeZone ?? 'UTC');
+  const progress = await loadProgress(db, userId, today);
+
+  return `Streak: ${countOf(progress.current, 'day')}
+Longest streak: ${countOf(progress.longest, 'day')}
+Freezes: ${progress.freezesLeft} of ${MAX_FREEZES}
+
+Days with an answer: ${progress.totalDays}
+Answers: ${progress.answers}
+Minutes of speaking: ${Math.floor(progress.seconds / 60)}
+
+Every ${DAYS_PER_FREEZE} days of a streak give you a freeze. It saves the streak when you miss a day.`;
 }
 
 async function start(
@@ -230,6 +308,18 @@ Change it any time: /times or /timezone`;
 
 function askSendTimes(clock: Clock): string {
   return `When do you want your pictures? Write up to ${MAX_SEND_TIMES} times, for example: ${EXAMPLE_TIMES[clock]}`;
+}
+
+function countOf(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? '' : 's'}`;
+}
+
+function formatDuration(seconds: number): string {
+  const minutes = Math.floor(seconds / 60);
+  const rest = seconds % 60;
+  if (minutes === 0) return countOf(rest, 'second');
+  if (rest === 0) return countOf(minutes, 'minute');
+  return `${countOf(minutes, 'minute')} ${countOf(rest, 'second')}`;
 }
 
 async function say({ telegram }: Services, userId: number, text: string): Promise<void> {

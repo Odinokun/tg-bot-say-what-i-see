@@ -12,6 +12,7 @@ interface Usage {
   active: number;
   paused: number;
   pictures: number;
+  answers: number;
 }
 
 /** Counts people and never names them. The owner is left out. */
@@ -25,19 +26,21 @@ async function countUsage(db: Database, now: Date): Promise<Usage> {
                 AND EXISTS (SELECT 1 FROM send_times WHERE user_id = users.id)) AS ready,
               count(*) FILTER (WHERE last_active_at >= ?) AS active,
               count(*) FILTER (WHERE is_paused = 1) AS paused,
-              (SELECT count(*) FROM prompts JOIN users AS receiver ON receiver.id = user_id
-               WHERE receiver.is_owner = 0 AND sent_at >= ?) AS pictures
+              coalesce(sum((SELECT count(*) FROM prompts
+                WHERE user_id = users.id AND sent_at >= ?)), 0) AS pictures,
+              coalesce(sum((SELECT count(DISTINCT prompt_id) FROM recordings
+                WHERE user_id = users.id AND practice_day >= date(?, 'unixepoch'))), 0) AS answers
        FROM users
        WHERE is_owner = 0`,
     )
-    .bind(weekAgo, weekAgo)
+    .bind(weekAgo, weekAgo, weekAgo)
     .first<Usage>();
   if (!usage) throw new Error('Could not count the users');
   return usage;
 }
 
 export async function describeUsage(db: Database, now: Date): Promise<string> {
-  const { vips, regular, ready, active, paused, pictures } = await countUsage(db, now);
+  const { vips, regular, ready, active, paused, pictures, answers } = await countUsage(db, now);
 
   return `VIP: ${vips} of ${MAX_VIPS}
 Regular: ${regular} of ${MAX_REGULAR}
@@ -46,6 +49,7 @@ Finished setup: ${ready} of ${vips + regular}
 Paused or blocked the bot: ${paused}
 Active this week: ${active}
 Pictures sent this week: ${pictures}
+Answers this week: ${answers}
 
 You are not counted here.`;
 }

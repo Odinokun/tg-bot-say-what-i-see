@@ -31,6 +31,14 @@ export interface Message {
   text?: string;
   /** The same photo in several sizes. */
   photo?: { file_id: string }[];
+  video_note?: RecordedFile;
+  voice?: RecordedFile;
+}
+
+interface RecordedFile {
+  file_id: string;
+  /** In seconds. */
+  duration: number;
 }
 
 export interface CallbackQuery {
