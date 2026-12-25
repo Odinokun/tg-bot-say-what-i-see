@@ -105,6 +105,17 @@ describe('recordings', () => {
     assert.doesNotMatch(String(await record(90, { kind: 'voice' })), hint);
   });
 
+  it('brings the menu again with every answer, but not with an addition', async () => {
+    const hasMenu = () =>
+      calls.some(({ parameters }) => 'keyboard' in ((parameters.reply_markup as object) ?? {}));
+    sendPicture();
+
+    await record(40);
+    assert.equal(hasMenu(), true);
+    await record(40);
+    assert.equal(hasMenu(), false);
+  });
+
   it('starts a new answer with every new picture', async () => {
     sendPicture('2026-12-25T07:00:00Z');
     await record(40);

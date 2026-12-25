@@ -165,6 +165,8 @@ describe('handleUpdate', () => {
     assert.deepEqual(menu(), expected);
     await write('hello');
     assert.deepEqual(menu(), expected);
+    await write('/stats');
+    assert.deepEqual(menu(), expected);
   });
 
   it('treats a button of the menu as its command', async () => {
