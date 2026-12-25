@@ -21,11 +21,12 @@ describe('handleUpdate', () => {
   };
 
   const press = async (data: string) => {
-    await handleUpdate(services, { callback_query: { id: 'q', from: { id: USER }, data } }, NOW);
+    const query = { id: 'q', from: { id: USER }, message: { message_id: 5 }, data };
+    await handleUpdate(services, { callback_query: query }, NOW);
     return String(calls.at(-1)?.parameters.text);
   };
 
-  const offeredZones = () => {
+  const buttons = () => {
     const markup = calls.at(-1)?.parameters.reply_markup as {
       inline_keyboard: { callback_data: string }[][];
     };
@@ -48,7 +49,7 @@ describe('handleUpdate', () => {
     assert.match(await write('/start'), /What time is it where you are/);
 
     assert.match(await write('14:00'), /It is 14:00 \(2:00 PM\) in these places/);
-    assert.ok(offeredZones().includes('tz:Europe/Kyiv'));
+    assert.ok(buttons().includes('tz:Europe/Kyiv'));
 
     assert.match(await press('tz:Europe/Kyiv'), /on Kyiv time.*example: 8:30, 13:00/s);
 
@@ -61,7 +62,7 @@ describe('handleUpdate', () => {
   it('answers in the 12-hour clock to those who use it', async () => {
     await write('/start');
     assert.match(await write('7 am'), /It is 07:00 \(7:00 AM\) in these places/);
-    assert.ok(offeredZones().includes('tz:America/New_York'));
+    assert.ok(buttons().includes('tz:America/New_York'));
     assert.match(await press('tz:America/New_York'), /example: 8:30 AM, 1 PM/);
 
     const schedule = await write('8am, 7:45 PM');
@@ -87,7 +88,7 @@ describe('handleUpdate', () => {
 
     await write('/timezone');
     await write('13:00');
-    assert.ok(offeredZones().includes('tz:Europe/Berlin'));
+    assert.ok(buttons().includes('tz:Europe/Berlin'));
     assert.match(await press('tz:Europe/Berlin'), /every day at 08:30 \(Berlin time\)/);
     assert.equal(nextSendAt(), '2026-12-26T07:30:00.000Z');
 
@@ -138,6 +139,34 @@ describe('handleUpdate', () => {
 
     assert.match(await write('/start'), /comes today at 15:00/);
     assert.equal(nextSendAt(), '2026-12-25T13:00:00.000Z');
+  });
+
+  it('deletes the user only after a confirmation', async () => {
+    await write('/start');
+    await press('tz:Europe/Kyiv');
+    await write('15:00');
+
+    assert.match(await write('/delete'), /deletes everything I have saved about you/);
+    assert.deepEqual(buttons(), ['delete', 'keep']);
+    assert.ok(nextSendAt());
+
+    assert.match(await press('delete'), /Everything is deleted/);
+    assert.equal(calls.at(-1)?.method, 'editMessageText');
+    assert.equal(calls.at(-1)?.parameters.message_id, 5);
+    assert.deepEqual(buttons(), []);
+    assert.equal(sqlite.prepare('SELECT count(*) AS n FROM users').get()?.n, 0);
+
+    assert.match(await write('/stats'), /Press \/start to begin/);
+    assert.match(await write('/start'), /What time is it where you are/);
+  });
+
+  it('keeps the user who changes their mind', async () => {
+    await write('/start');
+    await write('/delete');
+
+    assert.match(await press('keep'), /nothing is deleted/);
+    assert.deepEqual(buttons(), []);
+    assert.equal(sqlite.prepare('SELECT count(*) AS n FROM users').get()?.n, 1);
   });
 
   it('takes no new users when every regular place is taken', async () => {

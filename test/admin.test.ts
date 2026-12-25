@@ -13,6 +13,7 @@ const STRANGER = 3;
 const NOW = new Date('2026-12-25T12:00:00Z');
 const NOW_UNIX = NOW.getTime() / 1000;
 const DAY = 24 * 60 * 60;
+const USER_COMMANDS_ONLY = /^I know these commands: \/stats, \/times, \/timezone and \/delete\.$/;
 
 describe('the owner and VIP users', () => {
   let sqlite: DatabaseSync;
@@ -64,12 +65,12 @@ describe('the owner and VIP users', () => {
     assert.match((await write(STRANGER, '/invite')).reply, /Press \/start/);
 
     await write(STRANGER, '/start');
-    assert.match((await write(STRANGER, '/admin')).reply, /^I know these commands: \/stats, \/times and/);
-    assert.match((await write(STRANGER, '/invite')).reply, /^I know these commands: \/stats, \/times and/);
+    assert.match((await write(STRANGER, '/admin')).reply, USER_COMMANDS_ONLY);
+    assert.match((await write(STRANGER, '/invite')).reply, USER_COMMANDS_ONLY);
 
     await write(FRIEND, `/start ${await invite()}`);
-    assert.match((await write(FRIEND, '/admin')).reply, /^I know these commands: \/stats, \/times and/);
-    assert.match((await write(FRIEND, '/invite')).reply, /^I know these commands: \/stats, \/times and/);
+    assert.match((await write(FRIEND, '/admin')).reply, USER_COMMANDS_ONLY);
+    assert.match((await write(FRIEND, '/invite')).reply, USER_COMMANDS_ONLY);
     assert.equal(sqlite.prepare('SELECT count(*) AS count FROM invites').get()?.count, 0);
   });
 
@@ -146,6 +147,15 @@ describe('the owner and VIP users', () => {
     assert.match((await write(STRANGER, '/start')).reply, /What time is it where you are/);
     assert.match((await write(FRIEND, '/start')).reply, /all the places are taken/);
     assert.match((await write(FRIEND, `/start ${await invite()}`)).reply, /You have a VIP place/);
+  });
+
+  it('says what else goes away with the data', async () => {
+    await write(STRANGER, '/start');
+    assert.doesNotMatch((await write(STRANGER, '/delete')).reply, /VIP|owner/);
+
+    await write(FRIEND, `/start ${await invite()}`);
+    assert.match((await write(FRIEND, '/delete')).reply, /lose your VIP place/);
+    assert.match((await write(OWNER, '/delete')).reply, /stop being the owner/);
   });
 
   it('tells the owner about a new user once and without the ID', async () => {

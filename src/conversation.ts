@@ -33,6 +33,7 @@ import {
   type Settings,
   type User,
   addUser,
+  deleteUser,
   loadUser,
   saveClock,
   saveSettings,
@@ -42,6 +43,8 @@ import {
 
 const MAX_SEND_TIMES = 5;
 const TIME_ZONE_BUTTON = 'tz:';
+const DELETE_BUTTON = 'delete';
+const KEEP_BUTTON = 'keep';
 
 const WELCOME = `Hi! I send you pictures, and you describe them out loud in English.
 
@@ -53,6 +56,14 @@ const BAD_INVITE =
   'This invite does not work. Each link works only once, so ask for a new one. Or press /start to join without it.';
 const OWNER_HINT = 'For the owner: /admin and /invite';
 const CUT_OFF_HINT = 'Not finished? Record another one, it will be added.';
+
+const ASK_DELETE = `This deletes everything I have saved about you: your settings, your streak, and the list of your pictures and recordings. You cannot undo it. The backup copy disappears after 7 days.
+
+The messages in this chat stay. You can clear them in Telegram.`;
+const LOSES_VIP_PLACE = 'You will also lose your VIP place. To get it back, you will need a new invite.';
+const LOSES_OWNERSHIP = 'You will also stop being the owner of the bot.';
+const DELETED = 'Everything is deleted. If you want to come back, press /start.';
+const KEPT = 'OK, nothing is deleted.';
 
 const SWAP_FAILED = 'I could not get another picture. Please try again.';
 /** What pops up after a press. A new picture speaks for itself. */
@@ -106,6 +117,7 @@ async function handleMessage(services: Services, message: Message, now: Date): P
     await setChangingTimeZone(services.db, userId, false);
     return say(services, userId, askSendTimes(user.clock));
   }
+  if (command === 'delete') return askToDelete(services, userId, user);
 
   if (command === undefined) {
     if (user.timeZone === null || user.isChangingTimeZone) {
@@ -113,7 +125,7 @@ async function handleMessage(services: Services, message: Message, now: Date): P
     }
     if (/^\d/.test(text)) return changeSendTimes(services, userId, user, text, now);
   }
-  return say(services, userId, 'I know these commands: /stats, /times and /timezone.');
+  return say(services, userId, 'I know these commands: /stats, /times, /timezone and /delete.');
 }
 
 async function acceptRecording(
@@ -261,6 +273,12 @@ async function handleButton(services: Services, query: CallbackQuery, now: Date)
   const userId = query.from.id;
   if (!(await touchUser(services.db, userId, now))) return;
 
+  if (query.data === DELETE_BUTTON) {
+    await deleteUser(services.db, userId);
+    return replaceQuestion(services, query, DELETED);
+  }
+  if (query.data === KEEP_BUTTON) return replaceQuestion(services, query, KEPT);
+
   if (query.data?.startsWith(TIME_ZONE_BUTTON)) {
     const timeZone = query.data.slice(TIME_ZONE_BUTTON.length);
     if (!isTimeZone(timeZone)) return;
@@ -272,6 +290,41 @@ async function handleButton(services: Services, query: CallbackQuery, now: Date)
       await saveAndDescribe(services, userId, { ...user, timeZone }, now),
     );
   }
+}
+
+async function askToDelete(
+  { telegram }: Services,
+  userId: number,
+  { isOwner, isVip }: User,
+): Promise<void> {
+  const paragraphs = [ASK_DELETE];
+  if (isVip) paragraphs.push(LOSES_VIP_PLACE);
+  if (isOwner) paragraphs.push(LOSES_OWNERSHIP);
+
+  await telegram('sendMessage', {
+    chat_id: userId,
+    text: paragraphs.join('\n\n'),
+    reply_markup: {
+      inline_keyboard: [
+        [{ text: 'Delete everything', callback_data: DELETE_BUTTON }],
+        [{ text: 'Keep my data', callback_data: KEEP_BUTTON }],
+      ],
+    },
+  });
+}
+
+/** Removes the buttons too, so that nobody presses them by accident later. */
+async function replaceQuestion(
+  { telegram }: Services,
+  { from, message }: CallbackQuery,
+  text: string,
+): Promise<void> {
+  await telegram('editMessageText', {
+    chat_id: from.id,
+    message_id: message?.message_id,
+    text,
+    reply_markup: { inline_keyboard: [] },
+  });
 }
 
 /** Answers the press last, so that the button shows the loading while the image changes. */
