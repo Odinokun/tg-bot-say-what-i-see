@@ -34,6 +34,8 @@ The bot runs within the free plan of Cloudflare, so the number of users is limit
 
 It does not save your name, username or the text of your messages. The bot reports only totals to the owner, such as how many places are taken.
 
+`/delete` erases all of this at once, after you confirm it, and frees your place. Cloudflare keeps [backups of the database](https://developers.cloudflare.com/d1/reference/time-travel/) for 7 days, so the data disappears from them a week later. The bot does not delete the messages in the chat. You can clear them in Telegram.
+
 ## Stack
 
 TypeScript on Cloudflare Workers with a D1 database. Images come from [Pixabay](https://pixabay.com/). There is no bot framework: the Worker calls the Telegram Bot API directly.

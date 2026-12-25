@@ -70,6 +70,11 @@ export async function loadUser(db: Database, id: number): Promise<User> {
   };
 }
 
+/** The database deletes everything else that belongs to the user as well. */
+export async function deleteUser(db: Database, id: number): Promise<void> {
+  await db.prepare('DELETE FROM users WHERE id = ?').bind(id).run();
+}
+
 export async function setChangingTimeZone(
   db: Database,
   id: number,
