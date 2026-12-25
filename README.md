@@ -15,7 +15,7 @@ The bot does not correct your speech. It gives you something to talk about and k
 ## Rules of the streak
 
 - A day ends at 03:00 local time, so an answer before bed still counts for the same day.
-- Every 7 days of a streak earn one freeze. A freeze covers one missed day.
+- Every 7 days of a streak earn one freeze, up to 5 in reserve. A freeze covers one missed day.
 
 ## Stack
 
