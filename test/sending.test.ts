@@ -94,6 +94,37 @@ describe('sendDueImages', () => {
     assert.equal(sqlite.prepare('SELECT count(*) AS n FROM images').get()?.n, 1);
   });
 
+  /** Pixabay answers with an error the given number of times, then works again. */
+  const breakPixabay = (failures: number) => {
+    let requests = 0;
+    mock.method(globalThis, 'fetch', async () => {
+      requests += 1;
+      if (requests <= failures) return new Response('Service Unavailable', { status: 503 });
+      return Response.json({ hits: [{ largeImageURL: 'https://pixabay.com/get/7.jpg' }] });
+    });
+    return () => requests;
+  };
+
+  it('asks Pixabay again after an error and keeps the image', async () => {
+    breakPixabay(2);
+
+    await sendDueImages(services, NOW);
+
+    assert.equal(calls[0]?.parameters.photo, 'https://pixabay.com/get/7.jpg');
+    assert.equal(user()?.nextSendAt, TOMORROW);
+    assert.equal(sqlite.prepare('SELECT count(*) AS n FROM images').get()?.n, 1);
+  });
+
+  it('gives up after three errors of Pixabay and tries a minute later', async () => {
+    const requests = breakPixabay(3);
+
+    await sendDueImages(services, NOW);
+
+    assert.equal(requests(), 3);
+    assert.equal(calls.length, 0);
+    assert.equal(user()?.nextSendAt, DUE);
+  });
+
   it('pauses a user who has blocked the bot', async () => {
     connect(() => {
       throw new TelegramError('sendPhoto', 403, 'Forbidden: bot was blocked by the user');

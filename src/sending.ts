@@ -10,7 +10,7 @@ import { recallPicture } from './time-machine.ts';
 // fit gets the image a minute later.
 const USERS_PER_RUN = 5;
 const RETRY_FOR = 5 * 60;
-const MAX_MISSING_IMAGES = 3;
+const MAX_IMAGE_ATTEMPTS = 3;
 
 /** How many times one picture can be replaced. */
 const MAX_SWAPS = 3;
@@ -225,16 +225,24 @@ async function findPhoto(
   { db, pixabayKey }: Services,
   userId: number,
 ): Promise<{ image: PoolImage; photo: string }> {
-  for (let attempt = 0; attempt < MAX_MISSING_IMAGES; attempt += 1) {
+  for (let attempt = 0; attempt < MAX_IMAGE_ATTEMPTS; attempt += 1) {
     const image = await pickImage(db, userId);
     if (!image) throw new Error('There are no images in the pool');
+    if (image.fileId) return { image, photo: image.fileId };
 
-    const photo = image.fileId ?? (await findImageUrl(pixabayKey, image.id));
-    if (photo) return { image, photo };
+    let url: string | null;
+    try {
+      url = await findImageUrl(pixabayKey, image.id);
+    } catch (error) {
+      // Pixabay fails now and then. The image stays: nothing says that it is gone.
+      console.error('Could not get an image from Pixabay:', error);
+      continue;
+    }
+    if (url) return { image, photo: url };
 
     await dropImage(db, image.id);
   }
-  throw new Error('Too many images are gone from Pixabay');
+  throw new Error(`Pixabay gave no image in ${MAX_IMAGE_ATTEMPTS} attempts`);
 }
 
 /** `oldMonth` is when the user described the image for the first time, if they did. */
