@@ -3,7 +3,8 @@ import { describe, it } from 'node:test';
 
 import { isDescribable } from '../src/describable.ts';
 
-const accepts = (description: string, tags: string[] = []) => isDescribable({ description, tags });
+const accepts = (description: string, tags: string[] = []) =>
+  isDescribable({ type: 'photo', isAiGenerated: false, description, tags });
 
 describe('isDescribable', () => {
   it('accepts someone doing something somewhere', () => {
@@ -41,6 +42,16 @@ describe('isDescribable', () => {
     const description = 'A family shares a meal at a table.';
     assert.ok(accepts(description, ['family', 'dinner']));
     assert.ok(!accepts(description, ['family', 'surrealism']));
+  });
+
+  it('takes illustrations only if they are generated', () => {
+    const image = {
+      type: 'illustration' as const,
+      description: 'A couple relaxing on a picnic blanket in a green meadow.',
+      tags: [],
+    };
+    assert.ok(isDescribable({ ...image, isAiGenerated: true }));
+    assert.ok(!isDescribable({ ...image, isAiGenerated: false }));
   });
 
   it('matches whole words only', () => {

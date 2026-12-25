@@ -1,3 +1,5 @@
+import type { FoundImage } from './pixabay.ts';
+
 /** Matches any of the given words as a whole word. Entries may be patterns. */
 function anyWord(words: string): RegExp {
   const options = words.trim().split(/\s+/).join('|');
@@ -54,6 +56,8 @@ const UNPLEASANT = anyWord(`
   sexy sensual jesus crucifixion
 `);
 
+type Judged = Pick<FoundImage, 'type' | 'isAiGenerated' | 'description' | 'tags'>;
+
 /**
  * Whether there is something to talk about for half a minute: someone does
  * something somewhere.
@@ -61,7 +65,11 @@ const UNPLEASANT = anyWord(`
  * Descriptions are missing from the documentation of Pixabay and may go away,
  * so tags take their place when there is none.
  */
-export function isDescribable(image: { description: string; tags: readonly string[] }): boolean {
+export function isDescribable(image: Judged): boolean {
+  // Drawings by hand on Pixabay are mostly outlines, silhouettes and flat
+  // figures with hardly any detail. Generated ones are full scenes.
+  if (image.type === 'illustration' && !image.isAiGenerated) return false;
+
   const tags = image.tags.join(', ');
   const text = image.description || tags;
 

@@ -6,6 +6,8 @@ export type ImageType = 'photo' | 'illustration';
 
 export interface FoundImage {
   id: number;
+  type: ImageType;
+  isAiGenerated: boolean;
   /** At most 1280 px on the longer side. */
   url: string;
   /** Where the image is credited. */
@@ -25,6 +27,7 @@ interface SearchResponse {
     tags: string;
     // Not in the documentation of the API, so they may disappear.
     description?: string;
+    isAiGenerated?: boolean;
     isGRated?: boolean;
     isLowQuality?: boolean;
   }[];
@@ -52,14 +55,19 @@ export async function searchImages(
   const { hits } = (await response.json()) as SearchResponse;
   return hits
     .filter((hit) => hit.isGRated !== false && !hit.isLowQuality)
-    .map((hit) => ({
-      id: hit.id,
-      url: hit.largeImageURL,
-      pageUrl: hit.pageURL,
-      author: hit.user,
-      description: hit.description ?? '',
-      tags: parseTags(hit.tags),
-    }));
+    .map((hit) => {
+      const tags = parseTags(hit.tags);
+      return {
+        id: hit.id,
+        type,
+        isAiGenerated: hit.isAiGenerated ?? tags.includes('ai generated'),
+        url: hit.largeImageURL,
+        pageUrl: hit.pageURL,
+        author: hit.user,
+        description: hit.description ?? '',
+        tags,
+      };
+    });
 }
 
 // Pixabay often repeats the same tag several times.
