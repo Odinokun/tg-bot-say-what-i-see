@@ -82,6 +82,17 @@ describe('the owner and VIP users', () => {
     assert.deepEqual(menu?.parameters.scope, { type: 'chat', chat_id: OWNER });
   });
 
+  it('reminds the owner of these commands on /start', async () => {
+    await write(STRANGER, '/start');
+    sqlite.exec(`
+      UPDATE users SET time_zone = 'Europe/Kyiv';
+      INSERT INTO send_times (user_id, minute_of_day) VALUES (${OWNER}, 60), (${STRANGER}, 60);
+    `);
+
+    assert.match((await write(OWNER, '/start')).reply, /every day at 01:00.*\/admin and \/invite$/s);
+    assert.match((await write(STRANGER, '/start')).reply, /every day at 01:00.*\/timezone$/s);
+  });
+
   it('gives a VIP place to the first who opens an invite', async () => {
     const code = await invite();
 

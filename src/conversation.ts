@@ -35,6 +35,7 @@ const NO_PLACES = 'Sorry, all the places are taken right now. Please try again l
 const VIP_PLACE = 'You have a VIP place. It stays yours even if you take a long break.';
 const BAD_INVITE =
   'This invite does not work. Each link works only once, so ask for a new one. Or press /start to join without it.';
+const OWNER_HINT = 'For the owner: /admin and /invite';
 
 const EXAMPLE_TIMES: Record<Clock, string> = {
   12: '8:30 AM, 1 PM, 7:45 PM',
@@ -104,7 +105,8 @@ async function start(
   if (user.timeZone === null) return say(services, userId, ASK_CURRENT_TIME);
 
   // Saving again resumes the schedule of someone who had blocked the bot.
-  return saveAndDescribe(services, userId, user, now);
+  const schedule = await saveAndDescribe(services, userId, user, now);
+  return say(services, userId, user.isOwner ? `${schedule}\n${OWNER_HINT}` : schedule);
 }
 
 async function joinAsVip(
@@ -165,7 +167,11 @@ async function handleButton(services: Services, query: CallbackQuery, now: Date)
     if (!isTimeZone(timeZone)) return;
 
     const user = await loadUser(services.db, userId);
-    await saveAndDescribe(services, userId, { ...user, timeZone }, now);
+    return say(
+      services,
+      userId,
+      await saveAndDescribe(services, userId, { ...user, timeZone }, now),
+    );
   }
 }
 
@@ -188,17 +194,18 @@ async function changeSendTimes(
     return say(services, userId, `That is too many. The most is ${MAX_SEND_TIMES} a day.`);
   }
 
-  await saveAndDescribe(services, userId, { ...settings, sendTimes, clock: clockOf(text) }, now);
+  const changed = { ...settings, sendTimes, clock: clockOf(text) };
+  return say(services, userId, await saveAndDescribe(services, userId, changed, now));
 }
 
 async function saveAndDescribe(
-  services: Services,
+  { db }: Services,
   userId: number,
   settings: Settings,
   now: Date,
-): Promise<void> {
-  const next = await saveSettings(services.db, userId, settings, now);
-  return say(services, userId, describeSchedule(settings, next, now));
+): Promise<string> {
+  const next = await saveSettings(db, userId, settings, now);
+  return describeSchedule(settings, next, now);
 }
 
 function describeSchedule(
