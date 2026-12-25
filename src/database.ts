@@ -2,14 +2,18 @@
 export interface Database {
   prepare(sql: string): Statement;
   /** Runs all the statements or none of them. */
-  batch(statements: Statement[]): Promise<unknown>;
+  batch(statements: Statement[]): Promise<Outcome[]>;
 }
 
 export interface Statement {
   bind(...values: unknown[]): Statement;
   first<Row>(): Promise<Row | null>;
   all<Row>(): Promise<{ results: Row[] }>;
-  run(): Promise<{ meta: { changes: number } }>;
+  run(): Promise<Outcome>;
+}
+
+interface Outcome {
+  meta: { changes: number };
 }
 
 /** Moments are stored as Unix time in seconds. */

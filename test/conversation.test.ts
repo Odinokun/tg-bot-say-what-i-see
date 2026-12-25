@@ -4,7 +4,7 @@ import { beforeEach, describe, it } from 'node:test';
 
 import { handleUpdate } from '../src/conversation.ts';
 import type { Services } from '../src/sending.ts';
-import { MAX_USERS } from '../src/users.ts';
+import { MAX_REGULAR } from '../src/users.ts';
 import { type TelegramCall, asD1, fakeTelegram, openDatabase } from './helpers.ts';
 
 const USER = 1;
@@ -140,15 +140,12 @@ describe('handleUpdate', () => {
     assert.equal(nextSendAt(), '2026-12-25T13:00:00.000Z');
   });
 
-  it('takes no new users when every place is taken, except by the owner', async () => {
+  it('takes no new users when every regular place is taken', async () => {
     const add = sqlite.prepare('INSERT INTO users (id, last_active_at, created_at) VALUES (?, 0, 0)');
-    for (let id = 100; id < 100 + MAX_USERS; id += 1) add.run(id);
+    for (let id = 100; id < 100 + MAX_REGULAR; id += 1) add.run(id);
 
     assert.match(await write('/start'), /all the places are taken/);
     assert.match(await write('Kyiv'), /Press \/start/);
-
-    sqlite.exec('UPDATE users SET is_owner = 1 WHERE id = 100');
-    assert.match(await write('/start'), /What time is it where you are/);
   });
 
   it('keeps silent in groups', async () => {

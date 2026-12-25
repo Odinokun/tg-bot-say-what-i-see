@@ -1,3 +1,6 @@
+import { describeUsage, inviteVip, reportNewUser } from './admin.ts';
+import { showOwnerCommands } from './commands.ts';
+import { acceptInvite } from './invites.ts';
 import { isTimeZone, localDateAt, minuteOfDayAt } from './local-time.ts';
 import {
   type Clock,
@@ -12,8 +15,9 @@ import type { CallbackQuery, Message, Update } from './telegram.ts';
 import { mainCityOf, placesWhere } from './time-zones.ts';
 import {
   type Settings,
+  type User,
   addUser,
-  loadSettings,
+  loadUser,
   saveClock,
   saveSettings,
   setChangingTimeZone,
@@ -28,6 +32,9 @@ const WELCOME = `Hi! I send you pictures, and you describe them out loud in Engl
 It is speaking practice. I do not correct you, I just give you something to talk about.`;
 const ASK_CURRENT_TIME = 'What time is it where you are now? For example: 14:35 or 2:35 PM';
 const NO_PLACES = 'Sorry, all the places are taken right now. Please try again later.';
+const VIP_PLACE = 'You have a VIP place. It stays yours even if you take a long break.';
+const BAD_INVITE =
+  'This invite does not work. Each link works only once, so ask for a new one. Or press /start to join without it.';
 
 const EXAMPLE_TIMES: Record<Clock, string> = {
   12: '8:30 AM, 1 PM, 7:45 PM',
@@ -43,29 +50,35 @@ export async function handleUpdate(services: Services, update: Update, now: Date
 async function handleMessage(services: Services, message: Message, now: Date): Promise<void> {
   const userId = message.chat.id;
   const text = message.text?.trim() ?? '';
-  const command = /^\/(\w+)/.exec(text)?.[1];
+  const [, command, argument] = /^\/(\w+)(?:\s+(\S+))?/.exec(text) ?? [];
 
   const isKnown = await touchUser(services.db, userId, now);
-  if (command === 'start') return start(services, userId, isKnown, now);
-  if (!isKnown) return say(services, userId, 'Press /start to begin.');
+  const user = isKnown ? await loadUser(services.db, userId) : null;
+  if (command === 'start') return start(services, userId, user, argument, now);
+  if (!user) return say(services, userId, 'Press /start to begin.');
   if (text === '') return;
 
-  const settings = await loadSettings(services.db, userId);
+  if (user.isOwner && command === 'admin') {
+    return say(services, userId, await describeUsage(services.db, now));
+  }
+  if (user.isOwner && command === 'invite') {
+    return say(services, userId, await inviteVip(services, now));
+  }
   if (command === 'timezone') {
     await setChangingTimeZone(services.db, userId, true);
     return say(services, userId, ASK_CURRENT_TIME);
   }
   if (command === 'times') {
-    if (settings.timeZone === null) return say(services, userId, ASK_CURRENT_TIME);
+    if (user.timeZone === null) return say(services, userId, ASK_CURRENT_TIME);
     await setChangingTimeZone(services.db, userId, false);
-    return say(services, userId, askSendTimes(settings.clock));
+    return say(services, userId, askSendTimes(user.clock));
   }
 
   if (command === undefined) {
-    if (settings.timeZone === null || settings.isChangingTimeZone) {
+    if (user.timeZone === null || user.isChangingTimeZone) {
       return offerPlaces(services, userId, text, now);
     }
-    if (/^\d/.test(text)) return changeSendTimes(services, userId, settings, text, now);
+    if (/^\d/.test(text)) return changeSendTimes(services, userId, user, text, now);
   }
   return say(services, userId, 'I know these commands: /times and /timezone.');
 }
@@ -73,19 +86,41 @@ async function handleMessage(services: Services, message: Message, now: Date): P
 async function start(
   services: Services,
   userId: number,
-  isKnown: boolean,
+  user: User | null,
+  inviteCode: string | undefined,
   now: Date,
 ): Promise<void> {
-  if (!isKnown) {
+  // The owner and VIP users keep their places, so they leave the invite to others.
+  if (inviteCode && !user?.isOwner && !user?.isVip) {
+    return joinAsVip(services, userId, user, inviteCode, now);
+  }
+  if (!user) {
     if (!(await addUser(services.db, userId, now))) return say(services, userId, NO_PLACES);
-    return say(services, userId, `${WELCOME}\n\n${ASK_CURRENT_TIME}`);
+    await say(services, userId, `${WELCOME}\n\n${ASK_CURRENT_TIME}`);
+    return reportNewUser(services, 'regular', now);
   }
 
-  const settings = await loadSettings(services.db, userId);
-  if (settings.timeZone === null) return say(services, userId, ASK_CURRENT_TIME);
+  if (user.isOwner) await showOwnerCommands(services.telegram, userId);
+  if (user.timeZone === null) return say(services, userId, ASK_CURRENT_TIME);
 
   // Saving again resumes the schedule of someone who had blocked the bot.
-  return saveAndDescribe(services, userId, settings, now);
+  return saveAndDescribe(services, userId, user, now);
+}
+
+async function joinAsVip(
+  services: Services,
+  userId: number,
+  user: User | null,
+  inviteCode: string,
+  now: Date,
+): Promise<void> {
+  if (!(await acceptInvite(services.db, inviteCode, userId, now))) {
+    return say(services, userId, BAD_INVITE);
+  }
+
+  const next = user?.timeZone ? '' : `\n\n${ASK_CURRENT_TIME}`;
+  await say(services, userId, `${user ? '' : `${WELCOME}\n\n`}${VIP_PLACE}${next}`);
+  return reportNewUser(services, 'VIP', now);
 }
 
 /** The time on the user's clock leaves only a few time zones to choose from. */
@@ -129,8 +164,8 @@ async function handleButton(services: Services, query: CallbackQuery, now: Date)
     const timeZone = query.data.slice(TIME_ZONE_BUTTON.length);
     if (!isTimeZone(timeZone)) return;
 
-    const settings = await loadSettings(services.db, userId);
-    await saveAndDescribe(services, userId, { ...settings, timeZone }, now);
+    const user = await loadUser(services.db, userId);
+    await saveAndDescribe(services, userId, { ...user, timeZone }, now);
   }
 }
 
