@@ -14,6 +14,8 @@ Bot: [@SayWhatISeeBot](https://t.me/SayWhatISeeBot) (in development)
 4. Record more about the same image if you like: everything before the next image is one answer. Telegram stops a video message after a minute, so a longer answer takes several.
 5. Answer at least one image a day to keep your streak. `/stats` shows the streak and the totals.
 
+Once you have a schedule, the commands are also buttons under the input field.
+
 The bot does not correct your speech. It gives you something to talk about and keeps count of your days, answers and minutes.
 
 ## Rules of the streak

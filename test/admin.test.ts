@@ -91,7 +91,13 @@ describe('the owner and VIP users', () => {
     `);
 
     assert.match((await write(OWNER, '/start')).reply, /every day at 01:00.*\/admin and \/invite$/s);
+    assert.match(JSON.stringify(calls.at(-1)), /👑 Admin.*🎫 Invite a VIP/);
     assert.match((await write(STRANGER, '/start')).reply, /every day at 01:00.*\/timezone$/s);
+    assert.doesNotMatch(JSON.stringify(calls.at(-1)), /Admin|Invite/);
+
+    assert.match((await write(OWNER, '👑 Admin')).reply, /^VIP: 0 of/);
+    assert.match((await write(OWNER, '🎫 Invite a VIP')).reply, /t\.me\/TestBot\?start=/);
+    assert.match((await write(STRANGER, '👑 Admin')).reply, USER_COMMANDS_ONLY);
   });
 
   it('gives a VIP place to the first who opens an invite', async () => {

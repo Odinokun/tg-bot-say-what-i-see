@@ -33,6 +33,14 @@ describe('handleUpdate', () => {
     return markup.inline_keyboard.flat().map((button) => button.callback_data);
   };
 
+  /** The rows of buttons under the input field that came with the last message. */
+  const menu = () => {
+    const markup = calls.at(-1)?.parameters.reply_markup as
+      | { keyboard?: { text: string }[][] }
+      | undefined;
+    return markup?.keyboard?.map((row) => row.map(({ text }) => text));
+  };
+
   const nextSendAt = () => {
     const value = sqlite.prepare('SELECT next_send_at AS at FROM users').get()?.at;
     return value === null ? null : new Date(Number(value) * 1000).toISOString();
@@ -141,6 +149,35 @@ describe('handleUpdate', () => {
     assert.equal(nextSendAt(), '2026-12-25T13:00:00.000Z');
   });
 
+  it('shows the menu of buttons once there is a schedule', async () => {
+    await write('/start');
+    assert.equal(menu(), undefined);
+    await press('tz:Europe/Kyiv');
+    assert.equal(menu(), undefined);
+
+    const expected = [
+      ['📊 My stats', '⏰ Picture times'],
+      ['🌍 Time zone', '🧹 Delete my data'],
+    ];
+    await write('15:00');
+    assert.deepEqual(menu(), expected);
+    await write('/start');
+    assert.deepEqual(menu(), expected);
+    await write('hello');
+    assert.deepEqual(menu(), expected);
+  });
+
+  it('treats a button of the menu as its command', async () => {
+    await write('/start');
+    await press('tz:Europe/Kyiv');
+    await write('15:00');
+
+    assert.match(await write('📊 My stats'), /^Streak: 0 days/);
+    assert.match(await write('🌍 Time zone'), /What time is it where you are/);
+    assert.match(await write('⏰ Picture times'), /When do you want your pictures/);
+    assert.match(await write('🧹 Delete my data'), /deletes everything I have saved about you/);
+  });
+
   it('deletes the user only after a confirmation', async () => {
     await write('/start');
     await press('tz:Europe/Kyiv');
@@ -150,10 +187,17 @@ describe('handleUpdate', () => {
     assert.deepEqual(buttons(), ['delete', 'keep']);
     assert.ok(nextSendAt());
 
-    assert.match(await press('delete'), /Everything is deleted/);
-    assert.equal(calls.at(-1)?.method, 'editMessageText');
-    assert.equal(calls.at(-1)?.parameters.message_id, 5);
-    assert.deepEqual(buttons(), []);
+    assert.match(await press('delete'), /come back, press \/start/);
+    assert.deepEqual(calls.at(-1)?.parameters.reply_markup, { remove_keyboard: true });
+    assert.deepEqual(calls.at(-2), {
+      method: 'editMessageText',
+      parameters: {
+        chat_id: USER,
+        message_id: 5,
+        text: 'Everything is deleted.',
+        reply_markup: { inline_keyboard: [] },
+      },
+    });
     assert.equal(sqlite.prepare('SELECT count(*) AS n FROM users').get()?.n, 0);
 
     assert.match(await write('/stats'), /Press \/start to begin/);
