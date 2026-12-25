@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640" width="640" height="640">
+  <defs>
+    <linearGradient id="brain" gradientUnits="userSpaceOnUse" x1="320" y1="130" x2="320" y2="520">
+      <stop offset="0" stop-color="#FF4FA3"/>
+      <stop offset="1" stop-color="#8B3DFF"/>
+    </linearGradient>
+    <linearGradient id="voice" gradientUnits="userSpaceOnUse" x1="320" y1="130" x2="320" y2="520">
+      <stop offset="0" stop-color="#5FE3FF"/>
+      <stop offset="1" stop-color="#3D7BFF"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="640" rx="144" fill="#0B0F2B"/>
+  <g transform="translate(320 320) scale(1.14) translate(-330 -311)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke="url(#brain)" stroke-width="26">
+      <path d="M320 176A54 54 0 0 0 226 172A62 62 0 0 0 158 250A62 62 0 0 0 150 352A60 60 0 0 0 214 432A60 60 0 0 0 320 446Z"/>
+      <path d="M226 172C262 176 274 206 258 232M158 250C184 236 214 246 222 274M150 352C166 326 200 322 222 342M214 432C206 404 226 380 254 386M320 292C292 292 274 306 270 330"/>
+    </g>
+    <path stroke="url(#voice)" stroke-width="28" d="M376 196V426M424 242V380M472 188V434M520 268V354"/>
+  </g>
+</svg>

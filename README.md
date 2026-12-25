@@ -1,3 +1,5 @@
+<img src="assets/icon.svg" alt="Bot icon: half a brain and a sound wave" width="120">
+
 # Say What I See
 
 A Telegram bot for practising spoken English. It sends you random images at the times you choose, and you describe each one out loud in a video or voice message.
