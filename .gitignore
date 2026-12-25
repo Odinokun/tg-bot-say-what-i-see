@@ -1,0 +1,14 @@
+# Secrets
+.env
+.env.*
+!.env.example
+.tgcloud/
+
+# Generated
+node_modules/
+.wrangler/
+worker-configuration.d.ts
+
+# Local files
+_temp/
+.DS_Store
