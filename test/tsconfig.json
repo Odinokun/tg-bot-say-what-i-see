@@ -1,8 +1,8 @@
 {
   "extends": "../tsconfig.json",
   "compilerOptions": {
-    // Tests run in Node, and its types clash with the types of Workers.
+    // Tests and scripts run in Node, and its types clash with the types of Workers.
     "types": ["node"]
   },
-  "include": ["."]
+  "include": [".", "../scripts"]
 }

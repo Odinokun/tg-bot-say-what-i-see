@@ -14,6 +14,8 @@ const SOMEONE = anyWord(`
   teachers? students? pupils? farmers? mechanics? vendors? sellers? baristas? chefs? cooks?
   waiters? waitress shoppers customers passengers? commuters? travell?ers? tourists? hikers?
   pedestrians? cyclists? workers? engineers? craftsman gardeners? artists? musicians?
+  doctors? nurses? patients? hairdressers? barbers? clients? visitors? dancers? performers?
+  guitarists? violinists? painters? builders? players? fisherm[ae]n
   crowds? team group robots? cats? kittens? dogs? pupp(?:y|ies) horses? cows? cattle goats?
   sheep bears? rabbits? fox(?:es)? monkeys?
 `);
@@ -30,6 +32,8 @@ const ACTION = anyWord(`
   splash(?:es|ing) chas(?:es?|ing) fish(?:es|ing) swim(?:s|ming)? paint(?:s|ing) draw(?:s|ing)
   knit(?:s|ting)? pour(?:s|ing)? serv(?:es?|ing) hug(?:s|ging)? explor(?:es?|ing) travels
   cross(?:es|ing)? rush(?:es|ing)? help(?:s|ing)? inspect(?:s|ing)? watch(?:es|ing) camp(?:s|ing)?
+  perform(?:s|ing) kick(?:s|ing)? throw(?:s|ing)? examin(?:es|ing) cut(?:s|ting) hik(?:es?|ing)
+  planting watering digging sledding skat(?:es|ing) skiing admir(?:es?|ing) listen(?:s|ing)?
   load(?:s|ing) hail(?:s|ing) look(?:s|ing) clean(?:s|ing) wash(?:es|ing) build(?:s)? crawl(?:s|ing)?
 `);
 
@@ -39,7 +43,8 @@ const PLACE = anyWord(`
   meadow field farm barn forest woodland river lake sea waterfront mountains? home house room
   table playground train tram bus bridge road path trail sidewalk alley square campsite campfire
   tent desert canyon snow snowy snowfall rain rainy studio yard pool boat outdoors indoors
-  birthday party
+  birthday party museum gallery zoo hospital clinic salon barbershop supermarket stage stadium
+  construction pier dock harbou?r rink hills? slope
 `);
 
 // Icons, bare objects, portraits and staged concepts: nothing happens in them.

@@ -6,10 +6,14 @@
   "observability": {
     "enabled": true
   },
+  "triggers": {
+    "crons": ["* * * * *"]
+  },
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "say-what-i-see"
+      "database_name": "say-what-i-see",
+      "database_id": "4fa24eee-d4e9-41f8-82ce-3fb2544ddded"
     }
   ],
   "secrets": {

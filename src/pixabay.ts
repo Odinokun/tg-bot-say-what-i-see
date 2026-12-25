@@ -33,26 +33,38 @@ interface SearchResponse {
   }[];
 }
 
+async function request(key: string, parameters: Record<string, string>): Promise<SearchResponse> {
+  const url = new URL(SEARCH_URL);
+  url.search = new URLSearchParams({ key, ...parameters }).toString();
+
+  const response = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT) });
+  // The URL holds the key, so it stays out of the error message.
+  if (!response.ok) {
+    throw new Error(`Pixabay ${JSON.stringify(parameters)} failed: HTTP ${response.status}`);
+  }
+  return (await response.json()) as SearchResponse;
+}
+
+/** Links to images expire within a day. Null if the image is gone from Pixabay. */
+export async function findImageUrl(key: string, id: number): Promise<string | null> {
+  const { hits } = await request(key, { id: String(id) });
+  return hits[0]?.largeImageURL ?? null;
+}
+
 /** Pixabay asks to cache the results for 24 hours: do not call this per user. */
 export async function searchImages(
   key: string,
   query: string,
   type: ImageType,
+  page = 1,
 ): Promise<FoundImage[]> {
-  const url = new URL(SEARCH_URL);
-  url.search = new URLSearchParams({
-    key,
+  const { hits } = await request(key, {
     q: query,
     image_type: type,
     safesearch: 'true',
     per_page: String(RESULTS_PER_SEARCH),
-  }).toString();
-
-  const response = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT) });
-  // The URL holds the key, so it stays out of the error message.
-  if (!response.ok) throw new Error(`Pixabay search "${query}" failed: HTTP ${response.status}`);
-
-  const { hits } = (await response.json()) as SearchResponse;
+    page: String(page),
+  });
   return hits
     .filter((hit) => hit.isGRated !== false && !hit.isLowQuality)
     .map((hit) => {

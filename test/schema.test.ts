@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
-import { DatabaseSync } from 'node:sqlite';
+import type { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, it } from 'node:test';
 
-const MIGRATIONS = new URL('../migrations/', import.meta.url);
+import { openDatabase } from './helpers.ts';
 
 describe('database schema', () => {
   let db: DatabaseSync;
@@ -20,15 +19,13 @@ describe('database schema', () => {
       .run(messageId, kind);
 
   beforeEach(() => {
-    db = new DatabaseSync(':memory:');
-    for (const file of readdirSync(MIGRATIONS).sort()) {
-      db.exec(readFileSync(new URL(file, MIGRATIONS), 'utf8'));
-    }
+    db = openDatabase();
     db.exec(`
       INSERT INTO users (id, last_active_at, created_at) VALUES (1, 0, 0);
       INSERT INTO send_times (user_id, minute_of_day) VALUES (1, 480);
       INSERT INTO prompts (id, user_id, pixabay_id, photo_file_id, message_id, sent_at)
         VALUES (1, 1, 100, 'photo', 10, 0);
+      INSERT INTO seen_images (user_id, pixabay_id) VALUES (1, 100);
     `);
   });
 
@@ -37,7 +34,7 @@ describe('database schema', () => {
 
     db.exec('DELETE FROM users WHERE id = 1');
 
-    for (const table of ['send_times', 'prompts', 'recordings']) {
+    for (const table of ['send_times', 'prompts', 'recordings', 'seen_images']) {
       assert.equal(count(table), 0, table);
     }
   });
