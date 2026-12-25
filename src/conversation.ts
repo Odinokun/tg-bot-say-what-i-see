@@ -1,5 +1,6 @@
 import { describeUsage, inviteVip, reportNewUser } from './admin.ts';
 import { buttonMenu, commandBehind } from './commands.ts';
+import { STAY_BUTTON } from './inactivity.ts';
 import { acceptInvite } from './invites.ts';
 import { isTimeZone, localDateAt, minuteOfDayAt, practiceDayAt } from './local-time.ts';
 import {
@@ -66,6 +67,9 @@ const DELETED = 'Everything is deleted.';
 const COME_BACK = 'If you want to come back, press /start.';
 const KEPT = 'OK, nothing is deleted.';
 
+const ASK_TO_START = 'Press /start to begin.';
+const STAYED = 'Good to have you back! Your place is still yours.';
+
 const SWAP_FAILED = 'I could not get another picture. Please try again.';
 /** What pops up after a press. A new picture speaks for itself. */
 const SWAP_NOTICES: Record<SwapOutcome, string | undefined> = {
@@ -94,7 +98,7 @@ async function handleMessage(services: Services, message: Message, now: Date): P
   const isKnown = await touchUser(services.db, userId, now);
   const user = isKnown ? await loadUser(services.db, userId) : null;
   if (command === 'start') return start(services, userId, user, argument, now);
-  if (!user) return say(services, userId, 'Press /start to begin.');
+  if (!user) return say(services, userId, ASK_TO_START);
 
   const recording = recordingIn(message);
   if (recording) return acceptRecording(services, userId, user, recording, now);
@@ -281,8 +285,9 @@ async function handleButton(services: Services, query: CallbackQuery, now: Date)
   await services.telegram('answerCallbackQuery', { callback_query_id: query.id });
 
   const userId = query.from.id;
-  if (!(await touchUser(services.db, userId, now))) return;
+  if (!(await touchUser(services.db, userId, now))) return say(services, userId, ASK_TO_START);
 
+  if (query.data === STAY_BUTTON) return replaceQuestion(services, query, STAYED);
   if (query.data === DELETE_BUTTON) {
     await deleteUser(services.db, userId);
     await replaceQuestion(services, query, DELETED);

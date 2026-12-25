@@ -27,6 +27,8 @@ The bot does not correct your speech. It gives you something to talk about and k
 
 The bot runs within the free plan of Cloudflare, so the number of users is limited: 50 regular places, open to anyone, and 50 VIP places for those who have an invite link from the owner. Each link works once.
 
+A regular place is freed after 30 days without a message or a pressed button, and the data of its user is deleted. The bot warns 7 days and 1 day before that. VIP places are kept.
+
 ## What the bot stores
 
 - Your Telegram ID, time zone and clock format, and the times you chose.
