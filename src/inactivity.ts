@@ -1,4 +1,5 @@
 import { toUnix } from './database.ts';
+import { logError } from './log.ts';
 import type { Services } from './sending.ts';
 import { TelegramError } from './telegram.ts';
 
@@ -42,7 +43,7 @@ export async function checkInactiveUsers(services: Services, now: Date): Promise
   await Promise.all(
     users.map((user) =>
       (user.warnings < 2 ? warn(services, user, now) : remove(services, user)).catch(
-        (error: unknown) => console.error('Could not deal with an inactive user:', error),
+        (error: unknown) => logError('Could not deal with an inactive user', error),
       ),
     ),
   );

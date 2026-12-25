@@ -1,5 +1,6 @@
 import { type Database, type Statement, toUnix } from './database.ts';
 import { type PoolImage, dropImage, pickImage } from './image-pool.ts';
+import { logError } from './log.ts';
 import { findImageUrl } from './pixabay.ts';
 import { type Picture, loadCurrentPicture } from './recordings.ts';
 import { nextSendAt } from './schedule.ts';
@@ -50,7 +51,7 @@ export async function sendDueImages(services: Services, now: Date): Promise<numb
   await Promise.all(
     users.map((user) =>
       sendToDueUser(services, user, now).catch((error: unknown) => {
-        console.error('Could not send a scheduled image:', error);
+        logError('Could not send a scheduled image', error);
       }),
     ),
   );
@@ -235,7 +236,7 @@ async function findPhoto(
       url = await findImageUrl(pixabayKey, image.id);
     } catch (error) {
       // Pixabay fails now and then. The image stays: nothing says that it is gone.
-      console.error('Could not get an image from Pixabay:', error);
+      logError('Could not get an image from Pixabay', error);
       continue;
     }
     if (url) return { image, photo: url };

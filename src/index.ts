@@ -1,6 +1,7 @@
 import { handleUpdate } from './conversation.ts';
 import { refillPool } from './image-pool.ts';
 import { checkInactiveUsers } from './inactivity.ts';
+import { logError } from './log.ts';
 import { type Services, sendDueImages } from './sending.ts';
 import { type Update, WEBHOOK_PATH, connectTelegram, webhookSecret } from './telegram.ts';
 
@@ -28,7 +29,7 @@ export default {
       await handleUpdate(servicesFrom(env), await request.json<Update>(), new Date());
     } catch (error) {
       // Telegram repeats an update that was not accepted, and the reply with it.
-      console.error('Could not handle an update:', error);
+      logError('Could not handle an update', error);
     }
     return new Response('OK');
   },
