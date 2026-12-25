@@ -29,6 +29,7 @@ import {
 } from './sending.ts';
 import { DAYS_PER_FREEZE, MAX_FREEZES } from './streak.ts';
 import type { CallbackQuery, Message, Update } from './telegram.ts';
+import { showOldAnswer } from './time-machine.ts';
 import { mainCityOf, placesWhere } from './time-zones.ts';
 import {
   type Settings,
@@ -178,7 +179,8 @@ async function acceptRecording(
         userId,
         `Your answer counts: ${formatDuration(outcome.seconds)}.\nYour streak: ${countOf(current, 'day')}.${hint}`,
       );
-      return removeSwapButton(services, userId, outcome.picture);
+      await removeSwapButton(services, userId, outcome.picture);
+      return showOldAnswer(services, userId, outcome.picture.id);
     }
   }
 }

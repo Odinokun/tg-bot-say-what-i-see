@@ -13,6 +13,7 @@ Bot: [@SayWhatISeeBot](https://t.me/SayWhatISeeBot) (in development)
 3. If you have nothing to say about an image, press "Another image" under it before you answer. Each image can be swapped up to 3 times.
 4. Record more about the same image if you like: everything before the next image is one answer. Telegram stops a video message after a minute, so a longer answer takes several.
 5. Answer at least one image a day to keep your streak. `/stats` shows the streak and the totals.
+6. On the 1st of a month the time machine brings back an image you described two months earlier. Describe it again, and the bot sends you your old answer to compare.
 
 Once you have a schedule, a menu of buttons appears under the input field. If it goes missing, send `/start`.
 

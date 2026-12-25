@@ -14,7 +14,7 @@ This policy is about the Telegram bot [@SayWhatISeeBot](https://t.me/SayWhatISee
 | Whether you have a VIP place and whether you have blocked the bot | Keeping your place, not sending images to people who do not want them |
 | The images you have received, when, and how many times you swapped them | Not sending you the same image twice, limiting the swaps |
 | For each recording that counts: its type, length and day, and the image it is about | Your streak and `/stats` |
-| The IDs of your recordings and of the messages with them and with the images | Counting each recording once, changing the buttons under an image, and showing you your old answers later (this part is not ready yet) |
+| The IDs of your recordings and of the messages with them and with the images | Counting each recording once, changing the buttons under an image, and sending you an old answer on the 1st of a month |
 
 The bot does not download or listen to your recordings. They stay in your chat in Telegram, and the bot keeps only the ID that Telegram gives to each file.
 

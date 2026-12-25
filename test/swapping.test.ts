@@ -80,7 +80,7 @@ describe('swapping an image', () => {
     mock.method(globalThis, 'fetch', async (url: string | URL) =>
       Response.json({ hits: [{ largeImageURL: new URL(url).searchParams.get('id') }] }),
     );
-    await sendImage(services, USER, NOW);
+    await sendImage(services, USER, 'UTC', NOW);
   });
   afterEach(() => mock.restoreAll());
 
@@ -131,14 +131,14 @@ describe('swapping an image', () => {
 
   it('does not show a swapped image again', async () => {
     await press(0);
-    await sendImage(services, USER, NOW);
+    await sendImage(services, USER, 'UTC', NOW);
 
     assert.equal(prompt().image, 3);
   });
 
   it('gives three swaps to every image', async () => {
     await press(0);
-    await sendImage(services, USER, NOW);
+    await sendImage(services, USER, 'UTC', NOW);
     await press(0);
 
     assert.equal(prompt().swapsUsed, 1);
@@ -178,7 +178,7 @@ describe('swapping an image', () => {
 
   it('swaps only the newest image', async () => {
     const old = lastMessageId;
-    await sendImage(services, USER, NOW);
+    await sendImage(services, USER, 'UTC', NOW);
     await press(0, old);
 
     assert.deepEqual(methods(), ['answerCallbackQuery']);
