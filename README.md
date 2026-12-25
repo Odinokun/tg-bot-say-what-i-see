@@ -29,16 +29,11 @@ The bot runs within the free plan of Cloudflare, so the number of users is limit
 
 A regular place is freed after 30 days without a message or a pressed button, and the data of its user is deleted. The bot warns 7 days and 1 day before that. VIP places are kept.
 
-## What the bot stores
+## Privacy
 
-- Your Telegram ID, time zone and clock format, and the times you chose.
-- When you last used the bot and whether you have a VIP place.
-- Which images you have received, when, and how many times you swapped them.
-- For each recording that counts: its length, its day and the ID of the file in Telegram. The bot does not download or listen to the recordings, they stay in Telegram.
+The bot stores your Telegram ID, your schedule, which images you have received, and the length, the day and the Telegram file ID of each recording that counts. It does not save your name, username or the text of your messages, and it does not download or listen to the recordings.
 
-It does not save your name, username or the text of your messages. The bot reports only totals to the owner, such as how many places are taken.
-
-`/delete` erases all of this at once, after you confirm it, and frees your place. Cloudflare keeps [backups of the database](https://developers.cloudflare.com/d1/reference/time-travel/) for 7 days, so the data disappears from them a week later. The bot does not delete the messages in the chat. You can clear them in Telegram.
+`/delete` erases everything at once, after you confirm it, and frees your place. The [privacy policy](PRIVACY.md) has the full list, the reasons and how long the data is kept.
 
 ## Stack
 
@@ -81,6 +76,8 @@ npm run typecheck
 6. Choose your times, or send `/start` again if you already have. Your menu has two more buttons, and the bot answers them only to you: `/admin` shows how many people use the bot, `/invite` creates a link for a VIP user.
 
 The bot adds a few images to its pool every minute, so the first ones appear shortly after the deploy.
+
+If other people will use your copy, give it a privacy policy of its own: [PRIVACY.md](PRIVACY.md) names the owner of @SayWhatISeeBot.
 
 ## License
 
