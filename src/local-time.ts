@@ -74,6 +74,10 @@ export function practiceDayAt(instant: Date, timeZone: string): LocalDate {
   return toLocalDate(wallClock(instant.getTime(), timeZone) - DAY_ENDS_AT_HOUR * HOUR);
 }
 
+export function startOfPracticeDay(day: LocalDate, timeZone: string): Date {
+  return instantOf(day, (DAY_ENDS_AT_HOUR * HOUR) / MINUTE, timeZone);
+}
+
 export function addDays(date: LocalDate, days: number): LocalDate {
   return toLocalDate(Date.parse(date) + days * DAY);
 }

@@ -4,6 +4,7 @@ import { findImageUrl } from './pixabay.ts';
 import { type Picture, loadCurrentPicture } from './recordings.ts';
 import { nextSendAt } from './schedule.ts';
 import { type Message, type Telegram, TelegramError, escapeHtml } from './telegram.ts';
+import { recallPicture } from './time-machine.ts';
 
 // The free plan allows 50 queries and 50 requests per run. Whoever does not
 // fit gets the image a minute later.
@@ -68,7 +69,7 @@ async function sendToDueUser(services: Services, user: DueUser, now: Date): Prom
   if (meta.changes === 0) return;
 
   try {
-    await sendImage(services, user.id, now);
+    await sendImage(services, user.id, user.timeZone, now);
   } catch (error) {
     if (error instanceof TelegramError && error.isUserGone) {
       await db
@@ -87,14 +88,22 @@ async function sendToDueUser(services: Services, user: DueUser, now: Date): Prom
   }
 }
 
-export async function sendImage(services: Services, userId: number, now: Date): Promise<void> {
+export async function sendImage(
+  services: Services,
+  userId: number,
+  timeZone: string,
+  now: Date,
+): Promise<void> {
   const { db, telegram } = services;
-  const { image, photo } = await findPhoto(services, userId);
+  const old = await recallPicture(db, userId, timeZone, now);
+  const { image, photo } = old
+    ? { image: old, photo: old.fileId }
+    : await findPhoto(services, userId);
 
   const message = await telegram<Message>('sendPhoto', {
     chat_id: userId,
     photo,
-    caption: captionFor(image),
+    caption: captionFor(image, old?.month),
     parse_mode: 'HTML',
     reply_markup: swapKeyboard(0),
   });
@@ -103,10 +112,11 @@ export async function sendImage(services: Services, userId: number, now: Date): 
   await db.batch([
     db
       .prepare(
-        `INSERT INTO prompts (user_id, pixabay_id, photo_file_id, message_id, sent_at)
-         VALUES (?, ?, ?, ?, ?)`,
+        `INSERT INTO prompts
+           (user_id, pixabay_id, photo_file_id, message_id, repeats_prompt_id, sent_at)
+         VALUES (?, ?, ?, ?, ?, ?)`,
       )
-      .bind(userId, image.id, fileId, message.message_id, toUnix(now)),
+      .bind(userId, image.id, fileId, message.message_id, old?.promptId ?? null, toUnix(now)),
     ...rememberImage(db, userId, image.id, fileId),
   ]);
 }
@@ -145,7 +155,10 @@ export async function swapImage(
 
     await db.batch([
       db
-        .prepare('UPDATE prompts SET pixabay_id = ?, photo_file_id = ? WHERE id = ?')
+        .prepare(
+          `UPDATE prompts SET pixabay_id = ?, photo_file_id = ?, repeats_prompt_id = NULL
+           WHERE id = ?`,
+        )
         .bind(image.id, fileId, picture.id),
       ...rememberImage(db, userId, image.id, fileId),
     ]);
@@ -224,7 +237,11 @@ async function findPhoto(
   throw new Error('Too many images are gone from Pixabay');
 }
 
-function captionFor(image: PoolImage): string {
+/** `oldMonth` is when the user described the image for the first time, if they did. */
+function captionFor(image: PoolImage, oldMonth?: string): string {
+  const task = oldMonth
+    ? `Time machine! You described this picture in ${oldMonth}. Describe it again out loud, and I will show you your old answer.`
+    : 'What do you see? Describe it out loud.';
   const credit = `<a href="${escapeHtml(image.pageUrl)}">${escapeHtml(image.author)}</a>`;
-  return `What do you see? Describe it out loud.\n\nImage by ${credit} on Pixabay`;
+  return `${task}\n\nImage by ${credit} on Pixabay`;
 }
