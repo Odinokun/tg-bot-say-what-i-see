@@ -21,6 +21,44 @@ The bot does not correct your speech. It gives you something to talk about and k
 
 TypeScript on Cloudflare Workers with a D1 database. Images come from [Pixabay](https://pixabay.com/).
 
+There is no bot framework: the Worker calls the Telegram Bot API directly. It runs within the free plan of Cloudflare, which is why the number of users is limited to 50.
+
+## Development
+
+Needs Node.js 24 or newer.
+
+```sh
+npm install
+npm test
+npm run typecheck
+```
+
+## Run your own copy
+
+1. Create a bot with [@BotFather](https://t.me/BotFather) and get a [Pixabay API key](https://pixabay.com/api/docs/).
+2. Copy `.env.example` to `.env` and fill it in.
+3. Create a database and put its ID into `wrangler.jsonc`:
+
+   ```sh
+   npx wrangler d1 create say-what-i-see
+   ```
+
+4. Create the tables, deploy the Worker and tell Telegram its address:
+
+   ```sh
+   npx wrangler d1 migrations apply say-what-i-see --remote
+   npx wrangler deploy --secrets-file .env
+   node --env-file=.env scripts/set-webhook.ts https://say-what-i-see-bot.<subdomain>.workers.dev
+   ```
+
+5. Send `/start` to the bot, then keep your own place outside the limit of users:
+
+   ```sh
+   npx wrangler d1 execute say-what-i-see --remote --command "UPDATE users SET is_owner = 1 WHERE id = <your Telegram ID>"
+   ```
+
+The bot adds a few images to its pool every minute, so the first ones appear shortly after the deploy.
+
 ## License
 
 [MIT](LICENSE)
