@@ -11,6 +11,8 @@ export interface FoundImage {
   /** Where the image is credited. */
   pageUrl: string;
   author: string;
+  /** One sentence, or empty if Pixabay has none. */
+  description: string;
   tags: string[];
 }
 
@@ -21,6 +23,10 @@ interface SearchResponse {
     pageURL: string;
     user: string;
     tags: string;
+    // Not in the documentation of the API, so they may disappear.
+    description?: string;
+    isGRated?: boolean;
+    isLowQuality?: boolean;
   }[];
 }
 
@@ -44,13 +50,16 @@ export async function searchImages(
   if (!response.ok) throw new Error(`Pixabay search "${query}" failed: HTTP ${response.status}`);
 
   const { hits } = (await response.json()) as SearchResponse;
-  return hits.map((hit) => ({
-    id: hit.id,
-    url: hit.largeImageURL,
-    pageUrl: hit.pageURL,
-    author: hit.user,
-    tags: parseTags(hit.tags),
-  }));
+  return hits
+    .filter((hit) => hit.isGRated !== false && !hit.isLowQuality)
+    .map((hit) => ({
+      id: hit.id,
+      url: hit.largeImageURL,
+      pageUrl: hit.pageURL,
+      author: hit.user,
+      description: hit.description ?? '',
+      tags: parseTags(hit.tags),
+    }));
 }
 
 // Pixabay often repeats the same tag several times.

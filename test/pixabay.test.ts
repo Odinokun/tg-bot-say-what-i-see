@@ -34,6 +34,7 @@ describe('searchImages', () => {
             pageURL: 'https://pixabay.com/photos/id-7/',
             user: 'someone',
             tags: 'Cafe, busy, people, cafe, cafe',
+            description: 'People wait in line at a busy cafe.',
             likes: 12,
           },
         ],
@@ -46,9 +47,27 @@ describe('searchImages', () => {
         url: 'https://pixabay.com/get/large.jpg',
         pageUrl: 'https://pixabay.com/photos/id-7/',
         author: 'someone',
+        description: 'People wait in line at a busy cafe.',
         tags: ['cafe', 'busy', 'people'],
       },
     ]);
+  });
+
+  it('leaves out images marked as poor or not for everyone', async () => {
+    const hit = { largeImageURL: '', pageURL: '', user: '', tags: '' };
+    stubFetch(
+      Response.json({
+        hits: [
+          { ...hit, id: 1, isGRated: true, isLowQuality: false },
+          { ...hit, id: 2, isGRated: false, isLowQuality: false },
+          { ...hit, id: 3, isGRated: true, isLowQuality: true },
+          { ...hit, id: 4 },
+        ],
+      }),
+    );
+
+    const images = await searchImages(KEY, 'coffee shop', 'photo');
+    assert.deepEqual(images.map((image) => image.id), [1, 4]);
   });
 
   it('reports a failed search without the key', async () => {
